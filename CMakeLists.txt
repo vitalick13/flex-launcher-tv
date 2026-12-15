@@ -55,6 +55,8 @@ if (UNIX)
         "${PROJECT_SOURCE_DIR}/scripts/manage-websites.sh"
         "${PROJECT_SOURCE_DIR}/scripts/system-settings.py"
         "${PROJECT_SOURCE_DIR}/scripts/recent-apps.py"
+        "${PROJECT_SOURCE_DIR}/scripts/airplay-control.py"
+        "${PROJECT_SOURCE_DIR}/scripts/update-manager.py"
         "${PROJECT_SOURCE_DIR}/remote/remote_server.py"
       RESULT_VARIABLE PYTHON_SYNTAX_RESULT
       ERROR_VARIABLE PYTHON_SYNTAX_ERROR
@@ -228,7 +230,7 @@ if (UNIX)
     if (NOT CPACK_DEBIAN_PACKAGE_ARCHITECTURE)
       set (CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
     endif ()
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl2-2.0-0 (>= ${MIN_SDL_VERSION}), libsdl2-image-2.0-0 (>= ${MIN_SDL_IMAGE_VERSION}), libsdl2-ttf-2.0-0 (>= ${MIN_SDL_TTF_VERSION}), libc6 (>= ${MIN_GLIBC_VERSION}), libinih1, zenity, python3, curl, fontconfig, wmctrl, x11-utils, xdotool, xclip, x11-xserver-utils, pulseaudio-utils")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl2-2.0-0 (>= ${MIN_SDL_VERSION}), libsdl2-image-2.0-0 (>= ${MIN_SDL_IMAGE_VERSION}), libsdl2-ttf-2.0-0 (>= ${MIN_SDL_TTF_VERSION}), libc6 (>= ${MIN_GLIBC_VERSION}), libinih1, zenity, python3, curl, fontconfig, wmctrl, x11-utils, xdotool, xclip, x11-xserver-utils, pulseaudio-utils, uxplay, avahi-daemon, pkexec")
     set(CPACK_DEBIAN_PACKAGE_MAINTAINER "vitalick13")
     set(CPACK_DEBIAN_PACKAGE_SECTION "video")
     set(CPACK_DEBIAN_ARCHIVE_TYPE "gnutar")
@@ -265,6 +267,8 @@ endif ()
 # Installation - Common
 install(TARGETS ${EXECUTABLE_TITLE} DESTINATION "${INSTALL_DIR_BIN}")
 install(FILES "${PROJECT_BINARY_DIR}/install/config.ini" DESTINATION "${INSTALL_DIR_CONFIGFILE}")
+file(WRITE "${PROJECT_BINARY_DIR}/version.txt" "${PROJECT_VERSION}\\n")
+install(FILES "${PROJECT_BINARY_DIR}/version.txt" DESTINATION "${INSTALL_DIR_CONFIGFILE}")
 if (UNIX)
   install(PROGRAMS
     "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
@@ -274,6 +278,8 @@ if (UNIX)
     "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
     "${PROJECT_SOURCE_DIR}/scripts/system-settings.py"
     "${PROJECT_SOURCE_DIR}/scripts/recent-apps.py"
+    "${PROJECT_SOURCE_DIR}/scripts/airplay-control.py"
+    "${PROJECT_SOURCE_DIR}/scripts/update-manager.py"
     DESTINATION "${CMAKE_INSTALL_PREFIX}/share/${EXECUTABLE_TITLE}/scripts"
   )
   install(FILES "${PROJECT_SOURCE_DIR}/config/flex-launcher-autostart.desktop"
