@@ -122,7 +122,8 @@ Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt
 Entry5=Telegram;@ICONS_PREFIX@telegram.svg;chromium --kiosk --app="https://web.telegram.org"
 Entry6=Wallpaper;@ICONS_PREFIX@system.png;:wallpaper
 Entry7=Add website;@ICONS_PREFIX@system.png;:fork /usr/share/flex-launcher/scripts/add-website.sh
-Entry8=System;@ICONS_PREFIX@system.png;:submenu System
+Entry8=Manage websites;@ICONS_PREFIX@system.png;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
+Entry9=System;@ICONS_PREFIX@system.png;:submenu System
 
 [System]
 Entry1=Settings;@ICONS_PREFIX@system.png;:submenu Settings
