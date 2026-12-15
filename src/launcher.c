@@ -906,7 +906,8 @@ static bool is_shelf_menu(void)
 {
     return current_menu != NULL &&
            (current_menu == default_menu ||
-            (current_menu->name != NULL && (strcmp(current_menu->name, "Settings") == 0 ||\n             strcmp(current_menu->name, "System") == 0)));
+            (current_menu->name != NULL && (strcmp(current_menu->name, "Settings") == 0 ||
+             strcmp(current_menu->name, "System") == 0)));
 }
 
 // A function to calculate the layout of the buttons
