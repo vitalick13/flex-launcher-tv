@@ -23,6 +23,8 @@ static void init_sdl(void);
 static void init_sdl_image(void);
 static void create_window(void);
 static void create_vignette(void);
+static void create_brand_label(void);
+static void draw_material_card(SDL_Rect rect);
 #ifdef __unix__
 static void create_app_overlay(void);
 static void update_app_overlay(void);
@@ -178,6 +180,8 @@ SDL_Renderer *renderer                = NULL;
 SDL_Texture *background_texture       = NULL;
 SDL_Texture *background_overlay       = NULL;
 SDL_Texture *vignette_texture           = NULL;
+SDL_Texture *brand_texture              = NULL;
+SDL_Rect brand_rect                     = { 48, 22, 0, 0 };
 #ifdef __unix__
 #define APP_OVERLAY_MAX_WINDOWS 32
 typedef struct {
@@ -228,7 +232,7 @@ static SDL_Thread *weather_thread = NULL;
 static SDL_atomic_t weather_ready;
 static char weather_result[256] = "";
 static SDL_Texture *weather_texture = NULL;
-static SDL_Rect weather_rect = { 48, 48, 0, 0 };
+static SDL_Rect weather_rect = { 48, 68, 0, 0 };
 static Uint32 weather_last_update = 0;
 #endif
 
@@ -300,6 +304,7 @@ static void create_window()
     // Set background color
     set_draw_color();
     create_vignette();
+    create_brand_label();
 #ifdef __unix__
     create_app_overlay();
 #endif
@@ -352,6 +357,39 @@ static void create_vignette(void)
     vignette_texture = load_texture(surface);
     if (vignette_texture != NULL)
         SDL_SetTextureBlendMode(vignette_texture, SDL_BLENDMODE_BLEND);
+}
+
+/* Material 3 surface container used behind each home-screen app tile. */
+static void draw_material_card(SDL_Rect rect)
+{
+    const int radius = 24;
+    const SDL_Color surface = { 33, 31, 38, 218 };
+    SDL_SetRenderDrawColor(renderer, surface.r, surface.g, surface.b, surface.a);
+    SDL_Rect middle = { rect.x, rect.y + radius, rect.w, rect.h - radius * 2 };
+    SDL_RenderFillRect(renderer, &middle);
+    for (int row = 0; row < radius; row++) {
+        float dy = (float)(radius - row);
+        int inset = radius - (int)SDL_sqrtf((float)(radius * radius) - dy * dy);
+        SDL_Rect top = { rect.x + inset, rect.y + row, rect.w - inset * 2, 1 };
+        SDL_Rect bottom = { rect.x + inset, rect.y + rect.h - row - 1, rect.w - inset * 2, 1 };
+        SDL_RenderFillRect(renderer, &top);
+        SDL_RenderFillRect(renderer, &bottom);
+    }
+}
+
+/* Small brand label anchors the home screen without competing with the clock. */
+static void create_brand_label(void)
+{
+    SDL_Color color = { 230, 224, 233, 230 };
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(title_info.font, "FLEX LAUNCHER", color);
+    if (surface == NULL)
+        return;
+    brand_texture = SDL_CreateTextureFromSurface(renderer, surface);
+    brand_rect.w = surface->w;
+    brand_rect.h = surface->h;
+    SDL_FreeSurface(surface);
+    if (brand_texture != NULL)
+        SDL_SetTextureBlendMode(brand_texture, SDL_BLENDMODE_BLEND);
 }
 
 #ifdef __unix__
@@ -655,6 +693,10 @@ static void cleanup()
     if (vignette_texture != NULL) {
         SDL_DestroyTexture(vignette_texture);
         vignette_texture = NULL;
+    }
+    if (brand_texture != NULL) {
+        SDL_DestroyTexture(brand_texture);
+        brand_texture = NULL;
     }
     if (renderer != NULL) {
         SDL_DestroyRenderer(renderer);
@@ -1121,6 +1163,24 @@ static void draw_screen()
                 SDL_RenderCopy(renderer, clk->date_texture, NULL, &clk->date_rect);
         }
 
+        // Material 3 app surfaces: calm, rounded containers beneath each tile.
+        Entry *card_entry = current_menu->root_entry;
+        for (int i = 0; i < geo.num_buttons; i++) {
+            int title_height = config.titles_enabled ? card_entry->text_rect.h : 0;
+            SDL_Rect card = {
+                card_entry->icon_rect.x - 14,
+                card_entry->icon_rect.y - 14,
+                card_entry->icon_rect.w + 28,
+                card_entry->icon_rect.h + title_height + config.title_padding + 28
+            };
+            draw_material_card(card);
+            card_entry = card_entry->next;
+        }
+
+        // Draw brand label and weather below it.
+        if (brand_texture != NULL)
+            SDL_RenderCopy(renderer, brand_texture, NULL, &brand_rect);
+
         // Draw highlight
         if (config.highlight)
             SDL_RenderCopy(renderer,
@@ -1198,7 +1258,7 @@ static int weather_fetch_thread(void *data)
 {
     UNUSED(data);
     char output[256] = {0};
-    FILE *pipe = popen("curl -fsS --max-time 8 'https://wttr.in/Samara?format=%l|%t|%C' 2>/dev/null", "r");
+    FILE *pipe = popen("curl -fsS --max-time 8 'https://wttr.in/?format=%l|%t|%C' 2>/dev/null", "r");
     if (pipe != NULL) {
         if (fgets(output, sizeof(output), pipe) != NULL)
             output[strcspn(output, "\r\n")] = '\0';
