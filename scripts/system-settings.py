@@ -74,6 +74,27 @@ def require(*tools):
         return False
     return True
 
+def split_nmcli_line(line):
+    """Split nmcli terse output while preserving escaped colons and backslashes."""
+    fields = []
+    current = []
+    escaped = False
+    for char in line:
+        if escaped:
+            current.append(char)
+            escaped = False
+        elif char == "\\\\":
+            escaped = True
+        elif char == ":":
+            fields.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    if escaped:
+        current.append("\\\\")
+    fields.append("".join(current))
+    return fields
+
 def network_page():
     if not require("nmcli"):
         return
@@ -97,7 +118,7 @@ def network_page():
                                  "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"], timeout=25)
             opts = []
             for line in listing.splitlines():
-                parts = line.split(":")
+                parts = split_nmcli_line(line)
                 if len(parts) < 4:
                     continue
                 active, ssid, signal, security = parts[:4]
@@ -123,13 +144,17 @@ def bluetooth_page():
     while True:
         _, power, _ = run(["bluetoothctl", "show"])
         powered = bool(re.search(r"Powered:\s*yes", power, re.I))
-        _, paired, _ = run(["bluetoothctl", "devices", "Paired"])
+        _, devices, _ = run(["bluetoothctl", "devices"])
         rows = [("Bluetooth: " + ("On" if powered else "Off"), "toggle"),
                 ("Scan for devices (10 seconds)", "scan")]
-        for line in paired.splitlines():
+        for line in devices.splitlines():
             m = re.match(r"Device\s+([0-9A-F:]+)\s+(.+)", line)
             if m:
-                rows.append((m.group(2) + " · " + m.group(1), m.group(1)))
+                _, details, _ = run(["bluetoothctl", "info", m.group(1)])
+                paired = bool(re.search(r"Paired:\s*yes", details, re.I))
+                connected = bool(re.search(r"Connected:\s*yes", details, re.I))
+                prefix = "Connected" if connected else ("Paired" if paired else "New")
+                rows.append((f"{prefix} · {m.group(2)} · {m.group(1)}", m.group(1)))
         rows.append(("Back", "back"))
         action = choose("Bluetooth", rows)
         if action in (None, "back"):
@@ -140,11 +165,17 @@ def bluetooth_page():
             run(["bluetoothctl", "--timeout", "10", "scan", "on"], timeout=15)
         else:
             _, details, _ = run(["bluetoothctl", "info", action])
+            paired = bool(re.search(r"Paired:\s*yes", details, re.I))
             connected = bool(re.search(r"Connected:\s*yes", details, re.I))
-            opts = [("Disconnect" if connected else "Connect", "disconnect" if connected else "connect"),
-                    ("Forget device", "remove"), ("Back", "back")]
+            if paired:
+                opts = [("Disconnect" if connected else "Connect", "disconnect" if connected else "connect"),
+                        ("Forget device", "remove"), ("Back", "back")]
+            else:
+                opts = [("Pair device", "pair"), ("Back", "back")]
             op = choose("Bluetooth device", opts)
-            if op in ("connect", "disconnect") and confirm("Apply Bluetooth device change?"):
+            if op == "pair" and confirm("Pair this Bluetooth device?"):
+                run(["bluetoothctl", "pair", action], timeout=35)
+            elif op in ("connect", "disconnect") and confirm("Apply Bluetooth device change?"):
                 run(["bluetoothctl", op, action], timeout=25)
             elif op == "remove" and confirm("Forget this paired device?"):
                 run(["bluetoothctl", "remove", action])
