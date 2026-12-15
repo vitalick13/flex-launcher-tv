@@ -16,7 +16,7 @@ if [ -f "$PID_FILE" ]; then
                 # Restart our own older copy after package upgrades so new
                 # API and UI code is loaded; never signal an unrelated PID.
                 if [ -r "/proc/$PID/cmdline" ] &&
-                   tr '\\0' ' ' < "/proc/$PID/cmdline" | grep -Fq "$REMOTE_ROOT/remote_server.py"; then
+                   tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq "$REMOTE_ROOT/remote_server.py"; then
                     kill "$PID" 2>/dev/null || true
                     sleep 0.2
                 else
