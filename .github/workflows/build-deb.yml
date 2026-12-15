@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: flex-launcher-tv-release
+  cancel-in-progress: true
+
 jobs:
   build-deb:
     runs-on: ubuntu-22.04
@@ -42,3 +46,4 @@ jobs:
             Includes the TV menu, Falkon web shortcuts, clock and custom visual defaults.
           files: dist/*.deb
           make_latest: true
+          overwrite_files: true
