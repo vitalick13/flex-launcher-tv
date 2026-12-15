@@ -8,7 +8,7 @@ ROOT = Path("/usr/share/flex-launcher/assets/icons")
 BRANDS = ROOT / "brands"
 ALIASES = {
     # Video and media
-    "youtube.com":"youtube", "youtu.be":"youtube", "music.youtube.com":"youtube",
+    "youtube.com":"youtube", "chatgpt.com":"openai", "chat.openai.com":"openai", "openai.com":"openai", "youtu.be":"youtube", "music.youtube.com":"youtube",
     "youtube.com/music":"youtube", "kinopoisk.ru":"kinopoisk", "hd.kinopoisk.ru":"kinopoisk",
     "spotify.com":"spotify", "open.spotify.com":"spotify", "music.spotify.com":"spotify",
     "twitch.tv":"twitch", "netflix.com":"netflix", "primevideo.com":"primevideo",
@@ -64,12 +64,12 @@ ALIASES = {
     "wikipedia.ru":"wikipedia", "rutube.ru":"rutube", "dzen.ru":"dzen",
 }
 TITLE_ALIASES = {
-    "youtube":"youtube", "youtube music":"youtube", "youtube kids":"youtube",
+    "youtube":"youtube", "youtube music":"youtube", "youtube kids":"youtube", "chatgpt":"openai", "openai":"openai",
     "telegram":"telegram", "telegram web":"telegram", "telegram a":"telegram",
     "telegram k":"telegram", "web telegram":"telegram",
     "vk":"vk", "вконтакте":"vk", "вк":"vk",
     "кинопоиск":"kinopoisk", "kinopoisk":"kinopoisk",
-    "spotify":"spotify", "chatgpt":"chatgpt", "openai":"chatgpt",
+    "spotify":"spotify", "chatgpt":"openai", "openai":"openai",
 }
 def resolve(url, title=""):
     parsed = urlsplit(url if "://" in url else "https://" + url)
@@ -81,12 +81,13 @@ def resolve(url, title=""):
         slug = TITLE_ALIASES.get(title.strip().casefold())
     if not slug:
         return ROOT / "website.svg"
-    # Existing first-party icons take precedence for the launcher defaults.
-    local = ROOT / (slug + ".svg")
-    if local.is_file():
-        return local
+    # Prefer the refreshed offline brand pack for every recognized service.
+    # Fall back to a bundled legacy icon only when the pack has no matching logo.
     brand = BRANDS / (slug + ".svg")
-    return brand if brand.is_file() else ROOT / "website.svg"
+    if brand.is_file():
+        return brand
+    local = ROOT / (slug + ".svg")
+    return local if local.is_file() else ROOT / "website.svg"
 
 if __name__ == "__main__":
     if len(sys.argv) != 4 or sys.argv[1] != "resolve":
