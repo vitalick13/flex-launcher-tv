@@ -38,15 +38,33 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            build-essential cmake pkg-config python3 \
-            libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libinih-dev
-      - name: Configure
+            build-essential cmake pkg-config python3 git \
+            libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libinih-dev \
+            libssl-dev libplist-dev libavahi-compat-libdnssd-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libx11-dev libdbus-1-dev
+      - name: Build pinned UxPlay 1.73.7
+        run: |
+          git clone --depth 1 --branch v1.73.7 https://github.com/FDH2/UxPlay.git uxplay-src
+          test "$(git -C uxplay-src rev-parse --short=7 HEAD)" = "df67c21"
+          cmake -S uxplay-src -B uxplay-build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DNO_MARCH_NATIVE=ON
+          cmake --build uxplay-build --parallel 2
+          mkdir -p build/uxplay-stage build/third-party
+          DESTDIR="$PWD/build/uxplay-stage" cmake --install uxplay-build
+          tar -czf build/third-party/uxplay-1.73.7-source.tar.gz \
+            --exclude=.git -C uxplay-src .
+      - name: Configure Flex Launcher
         run: |
           cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \
             -DPACKAGE=DEB \
-            -DCPACK_DEBIAN_PACKAGE_ARCHITECTURE=amd64
+            -DCPACK_DEBIAN_PACKAGE_ARCHITECTURE=amd64 \\
+            -DUXPLAY_STAGE_ROOT="$PWD/build/uxplay-stage" \\
+            -DUXPLAY_SOURCE_ARCHIVE="$PWD/build/third-party/uxplay-1.73.7-source.tar.gz"
       - name: Build Debian package
         run: |
           cmake --build build --parallel 2
