@@ -1745,6 +1745,12 @@ int main(int argc, char *argv[])
                     break;
 
                 case SDL_WINDOWEVENT:
+#ifdef __unix__
+                    /* Ignore auxiliary overlay events; only the launcher window
+                       participates in external-application focus tracking. */
+                    if (event.window.windowID != SDL_GetWindowID(window))
+                        break;
+#endif
                     if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                         log_debug("Lost keyboard focus");
                         state.has_focus = false;
