@@ -27,7 +27,7 @@ main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--saf
 .pad-inner strong{display:block;color:var(--on);font-size:16px;letter-spacing:-.2px}
 .pad-inner small{display:block;margin-top:7px;line-height:1.55;font-size:11px}
 .pad-hint{position:absolute;bottom:13px;left:0;right:0;text-align:center;color:#8792a2;font-size:10px;pointer-events:none}
-.directions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.directions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .nav{border:1px solid var(--line);border-radius:15px;background:var(--surface2);color:var(--on);font-size:22px;font-weight:700;touch-action:manipulation}
 .keyboard{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .keyboard .action{background:#172b42;border-color:#0a84ff55;font-size:14px}
@@ -61,8 +61,10 @@ main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--saf
   </div>
   <div class="pad-hint">Большая сенсорная область управления</div>
  </section>
- <section class="directions" aria-label="Горизонтальная навигация">
+ <section class="directions" aria-label="Навигация по сетке приложений">
   <button class="nav" data-action="navigate" data-value="left" aria-label="Влево">←</button>
+  <button class="nav" data-action="navigate" data-value="up" aria-label="Вверх">↑</button>
+  <button class="nav" data-action="navigate" data-value="down" aria-label="Вниз">↓</button>
   <button class="nav" data-action="navigate" data-value="right" aria-label="Вправо">→</button>
  </section>
  <section class="keyboard" aria-label="Клавиатура">
