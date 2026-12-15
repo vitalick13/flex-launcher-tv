@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.18)
 project("Flex Launcher" 
   LANGUAGES C
-  VERSION 3.2.1
+  VERSION 3.2.2
   DESCRIPTION "Customizable HTPC Application Launcher"
   HOMEPAGE_URL "https://github.com/vitalick13/flex-launcher-tv"
 )
@@ -307,7 +307,7 @@ if (UNIX)
   )
   install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets" DESTINATION "${INSTALL_DIR_ASSETS}")
   if (BRAND_ICONS_DIR AND EXISTS "${BRAND_ICONS_DIR}")
-    install(DIRECTORY "${BRAND_ICONS_DIR}/" DESTINATION "${INSTALL_DIR_ASSETS}/assets/icons/brands")
+    install(DIRECTORY "${BRAND_ICONS_DIR}/" DESTINATION "${INSTALL_DIR_ASSETS}/icons/brands")
   endif ()
   install(DIRECTORY "${PROJECT_SOURCE_DIR}/remote" DESTINATION "${INSTALL_DIR_SHARE}")
 endif ()
