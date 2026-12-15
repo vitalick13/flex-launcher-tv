@@ -999,7 +999,8 @@ static void render_buttons(Menu *menu)
 static void move_left()
 {
     /* The Apps catalogue is a separate screen: left always returns home. */
-    if (is_apps_menu()) {
+    if (is_apps_menu() && current_menu->page == 0 &&
+        current_menu->highlight_position == 0) {
         load_back_menu(current_menu);
         return;
     }
