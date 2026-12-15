@@ -1,79 +1,177 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/env python3
+"""Material-friendly, duplicate-safe website card manager for Flex Launcher."""
+import os
+import re
+import subprocess
+import sys
+import tempfile
 
-USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/flex-launcher"
-SYSTEM_CONFIG="/usr/share/flex-launcher/config.ini"
-USER_CONFIG="$USER_DIR/config.ini"
-ICON="/usr/share/flex-launcher/assets/icons/website.svg"
-mkdir -p "$USER_DIR"
-[ -f "$USER_CONFIG" ] || cp "$SYSTEM_CONFIG" "$USER_CONFIG"
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+                      "flex-launcher", "config.ini")
+ICON = "/usr/share/flex-launcher/assets/icons/website.svg"
+BUILTIN_NAMES = {"youtube", "kinopoisk", "spotify", "chatgpt", "telegram", "system"}
+URL_RE = re.compile(r"https?://[^\s\"'<>]+", re.I)
 
-ACTION="$(zenity --list --title="Manage websites" --text="Choose what to do with website cards" --column="Action" "Edit website" "Remove website" --width=520 --height=260 2>/dev/null)" || exit 0
 
-# Zenity expects tab-separated rows on stdin. Keep a hidden ID so duplicate
-# website names remain unambiguous and exactly one card can be acted on.
-ROWS="$(python3 - "$USER_CONFIG" <<'PY'
-import re, sys
-p=sys.argv[1]
-lines=open(p,encoding="utf-8").readlines()
-try:
-    start=next(i for i,x in enumerate(lines) if x.strip()=="[Main]")
-except StopIteration:
-    raise SystemExit(0)
-end=next((i for i in range(start+1,len(lines)) if re.match(r"^\s*\[",lines[i])),len(lines))
-for line in lines[start+1:end]:
-    m=re.match(r"\s*Entry(\d+)\s*=\s*([^;]+);([^;]*);.*?--app=\"(https?://[^\"]+)\"",line)
-    if m:
-        ident,name,url=m.group(1),m.group(2).strip(),m.group(4)
-        if not any(c in name+url for c in "\t\r\n"):
-            print(f"{ident}\t{name}\t{url}")
-PY
-)"
-[ -n "$ROWS" ] || { zenity --info --text="No website cards found." 2>/dev/null || true; exit 0; }
+def dialog(args, input_text=None):
+    try:
+        result = subprocess.run(["zenity", *args], input=input_text, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except FileNotFoundError:
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.rstrip("\r\n")
 
-SELECTED="$(printf '%s\n' "$ROWS" | zenity --list --title="Choose website" --text="Select one website" --column="ID" --column="Website" --column="Address" --hide-column=1 --print-column=1 --separator="|" --width=1000 --height=560 2>/dev/null)" || exit 0
-[ -n "$SELECTED" ] || exit 0
 
-CURRENT="$(printf '%s\n' "$ROWS" | awk -F '\t' -v id="$SELECTED" '$1==id {print $2 "|" $3; exit}')"
-[ -n "$CURRENT" ] || exit 0
-OLD_NAME=${CURRENT%%|*}
-OLD_URL=${CURRENT#*|}
+def section_bounds(lines, name):
+    start = next((i for i, line in enumerate(lines) if line.strip() == f"[{name}]"), None)
+    if start is None:
+        return None
+    end = next((i for i in range(start + 1, len(lines))
+                if re.match(r"^\s*\[", lines[i])), len(lines))
+    return start, end
 
-if [ "$ACTION" = "Edit website" ]; then
-    FORM="$(zenity --forms --title="Edit website card" --text="Selected: $OLD_NAME" --add-entry="Website name" --add-entry="Website URL" --separator="|" --width=620 --height=280 2>/dev/null)" || exit 0
-    [ -n "$FORM" ] || exit 0
-    NEW_NAME=${FORM%%|*}
-    NEW_URL=${FORM#*|}
-    [ -n "$NEW_NAME" ] && [ -n "$NEW_URL" ] || exit 0
-    case "$NEW_URL" in https://*|http://*) ;; *) zenity --error --text="URL must start with http:// or https://" 2>/dev/null || true; exit 1 ;; esac
-    python3 - "$USER_CONFIG" "$SELECTED" "$NEW_NAME" "$NEW_URL" "$ICON" <<'PY'
-import re,sys
-p,ident,name,url,icon=sys.argv[1:]
-if any(x in name+url for x in (';','|','[',']','"','\\','\n','\r','\t')): raise SystemExit("Remove reserved characters from name or URL")
-lines=open(p,encoding="utf-8").readlines()
-start=next(i for i,x in enumerate(lines) if x.strip()=="[Main]")
-end=next((i for i in range(start+1,len(lines)) if re.match(r"^\s*\[",lines[i])),len(lines))
-for i in range(start+1,end):
-    if re.match(r"\s*Entry"+re.escape(ident)+r"\s*=",lines[i]):
-        lines[i]=f'Entry{ident}={name};{icon};chromium --kiosk --app="{url}"\n'
-        break
-else: raise SystemExit("Website card no longer exists")
-open(p,"w",encoding="utf-8").writelines(lines)
-PY
-else
-    zenity --question --title="Remove website" --text="Remove this website?\n\n$OLD_NAME\n$OLD_URL" --width=560 2>/dev/null || exit 0
-    python3 - "$USER_CONFIG" "$SELECTED" <<'PY'
-import re,sys
-p,ident=sys.argv[1:]
-lines=open(p,encoding="utf-8").readlines()
-start=next(i for i,x in enumerate(lines) if x.strip()=="[Main]")
-end=next((i for i in range(start+1,len(lines)) if re.match(r"^\s*\[",lines[i])),len(lines))
-out=lines[:start+1]+[x for x in lines[start+1:end] if not re.match(r"\s*Entry"+re.escape(ident)+r"\s*=",x)]+lines[end:]
-if len(out)==len(lines): raise SystemExit("Website card no longer exists")
-open(p,"w",encoding="utf-8").writelines(out)
-PY
-fi
 
-# Re-enter through the migration-aware wrapper after editing the config.
-nohup sh -c 'sleep 1; pkill -x flex-launcher 2>/dev/null || true; exec /usr/share/flex-launcher/scripts/start-flex-launcher.sh' >/dev/null 2>&1 &
-exit 0
+def read_entries():
+    with open(CONFIG, encoding="utf-8") as f:
+        lines = f.readlines()
+    bounds = section_bounds(lines, "Main")
+    if bounds is None:
+        raise RuntimeError("В конфигурации не найден раздел [Main].")
+    start, end = bounds
+    entries = []
+    for index in range(start + 1, end):
+        match = re.match(r"^\s*Entry(\d+)\s*=\s*(.*)$", lines[index])
+        if not match:
+            continue
+        parts = match.group(2).split(";", 2)
+        if len(parts) != 3:
+            continue
+        ident, title, icon, command = match.group(1), parts[0].strip(), parts[1].strip(), parts[2].strip()
+        url_match = URL_RE.search(command)
+        if not url_match or title.casefold() in BUILTIN_NAMES:
+            continue
+        url = url_match.group(0).rstrip("),;")
+        entries.append({"id": ident, "title": title, "url": url, "line": index})
+    return lines, (start, end), entries
+
+
+def atomic_write(lines):
+    directory = os.path.dirname(CONFIG)
+    fd, temp_path = tempfile.mkstemp(prefix=".config.ini.", dir=directory, text=True)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.writelines(lines)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp_path, CONFIG)
+    finally:
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
+
+
+def restart_launcher():
+    subprocess.Popen(
+        ["sh", "-c", "sleep 1; pkill -x flex-launcher 2>/dev/null || true; "
+                     "exec /usr/share/flex-launcher/scripts/start-flex-launcher.sh"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True
+    )
+
+
+def main():
+    os.makedirs(os.path.dirname(CONFIG), mode=0o700, exist_ok=True)
+    if not os.path.exists(CONFIG):
+        system_config = "/usr/share/flex-launcher/config.ini"
+        if not os.path.exists(system_config):
+            raise RuntimeError("Не найден системный config.ini.")
+        with open(system_config, encoding="utf-8") as src, open(CONFIG, "w", encoding="utf-8") as dst:
+            dst.write(src.read())
+
+    action = dialog(["--list", "--title=Manage websites",
+                     "--text=Выбери действие для карточки сайта",
+                     "--column=Действие", "Редактировать", "Удалить",
+                     "--width=520", "--height=260"])
+    if action not in ("Редактировать", "Удалить"):
+        return
+
+    lines, (start, end), entries = read_entries()
+    if not entries:
+        dialog(["--info", "--title=Manage websites",
+                "--text=Пользовательские сайты не найдены в главном меню."])
+        return
+
+    rows = "".join(f'{item["id"]}\t{item["title"]}\t{item["url"]}\n' for item in entries)
+    selected = dialog(["--list", "--title=Выбрать сайт",
+                       "--text=Каждая карточка имеет собственный ID — дубликаты не мешают удалению.",
+                       "--column=ID", "--column=Название", "--column=Адрес",
+                       "--hide-column=1", "--print-column=1", "--separator=\t",
+                       "--width=1000", "--height=560"], rows)
+    if not selected:
+        return
+    item = next((x for x in entries if x["id"] == selected), None)
+    if item is None:
+        dialog(["--error", "--text=Не удалось определить выбранную карточку."])
+        return
+
+    if action == "Редактировать":
+        name = dialog(["--entry", "--title=Изменить сайт",
+                       "--text=Название карточки", f'--entry-text={item["title"]}'])
+        if name is None or not name.strip():
+            return
+        url = dialog(["--entry", "--title=Изменить сайт",
+                      "--text=Полный адрес сайта (http:// или https://)",
+                      f'--entry-text={item["url"]}'])
+        if url is None:
+            return
+        url = url.strip()
+        if not re.match(r"^https?://[^\s\"'<>]+$", url, re.I):
+            dialog(["--error", "--text=Адрес должен начинаться с http:// или https://"])
+            return
+        if any(ch in name + url for ch in ";|[]\"\\\r\n\t"):
+            dialog(["--error", "--text=Убери из названия и адреса ; | [ ] кавычки и переносы строк."])
+            return
+        lines[item["line"]] = (
+            f'Entry{item["id"]}={name.strip()};{ICON};chromium --kiosk --app="{url}"\n'
+        )
+    else:
+        confirm = dialog(["--question", "--title=Удалить сайт",
+                          f'--text=Удалить только эту карточку?\n\n{item["title"]}\n{item["url"]}'])
+        # zenity --question returns no stdout on both yes/no; use its exit code directly.
+        if confirm is None:
+            result = subprocess.run(
+                ["zenity", "--question", "--title=Подтверждение",
+                 "--text=Удалить выбранную карточку сайта?"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            if result.returncode != 0:
+                return
+        # Re-read by stable Entry ID and remove exactly one line.
+        lines = [line for line in lines if not re.match(
+            rf"^\s*Entry{re.escape(selected)}\s*=", line)]
+        bounds = section_bounds(lines, "Main")
+        if bounds is None:
+            raise RuntimeError("Раздел [Main] исчез из конфигурации.")
+        start, end = bounds
+        rebuilt = []
+        number = 1
+        for line in lines[start + 1:end]:
+            match = re.match(r"^\s*Entry\d+\s*=\s*(.*)$", line)
+            if match:
+                rebuilt.append(f"Entry{number}={match.group(1).rstrip()}\n")
+                number += 1
+            else:
+                rebuilt.append(line)
+        lines[start + 1:end] = rebuilt
+
+    atomic_write(lines)
+    restart_launcher()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        dialog(["--error", "--title=Manage websites", f"--text={exc}"])
+        sys.exit(1)
