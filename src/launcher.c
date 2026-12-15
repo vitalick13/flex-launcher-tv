@@ -1637,9 +1637,42 @@ static void draw_screen()
             entry = entry-> next;
         }
 
-        // Draw screensaver
-        if (state.screensaver_active)
+        // Ambient screensaver: dim the wallpaper and show a softly drifting clock.
+        if (state.screensaver_active) {
             SDL_RenderCopy(renderer, screensaver->texture, NULL, NULL);
+            if (clk != NULL && clk->time_texture != NULL) {
+                const float phase = (float)ticks.main / 8000.0f;
+                const int drift_x = (int)(SDL_sinf(phase) * 22.0f);
+                const int drift_y = (int)(SDL_cosf(phase * 0.72f) * 12.0f);
+                SDL_Rect ambient_time = {
+                    (geo.screen_width - clk->time_rect.w * 2) / 2 + drift_x,
+                    geo.screen_height / 2 - clk->time_rect.h,
+                    clk->time_rect.w * 2,
+                    clk->time_rect.h * 2
+                };
+                SDL_RenderCopy(renderer, clk->time_texture, NULL, &ambient_time);
+                if (config.clock_show_date && clk->date_texture != NULL) {
+                    SDL_Rect ambient_date = {
+                        (geo.screen_width - clk->date_rect.w * 3 / 2) / 2 + drift_x,
+                        ambient_time.y + ambient_time.h + 18 + drift_y,
+                        clk->date_rect.w * 3 / 2,
+                        clk->date_rect.h * 3 / 2
+                    };
+                    SDL_RenderCopy(renderer, clk->date_texture, NULL, &ambient_date);
+                }
+#ifdef __unix__
+                if (weather_texture != NULL) {
+                    SDL_Rect ambient_weather = {
+                        (geo.screen_width - weather_rect.w * 3 / 2) / 2 - drift_x,
+                        geo.screen_height * 3 / 4 + drift_y,
+                        weather_rect.w * 3 / 2,
+                        weather_rect.h * 3 / 2
+                    };
+                    SDL_RenderCopy(renderer, weather_texture, NULL, &ambient_weather);
+                }
+#endif
+            }
+        }
     }
     else
         SDL_RenderFillRect(renderer, NULL);
