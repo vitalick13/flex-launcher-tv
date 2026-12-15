@@ -11,15 +11,7 @@ import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-KEYS = {
-    "escape": "Escape", "enter": "Return", "tab": "Tab", "backspace": "BackSpace",
-    "space": "space", "left": "Left", "right": "Right", "up": "Up", "down": "Down",
-    "home": "Home", "end": "End", "ctrl+a": "ctrl+a", "ctrl+l": "ctrl+l",
-    "ctrl+w": "ctrl+w", "ctrl+t": "ctrl+t", "alt+left": "alt+Left",
-    "alt+right": "alt+Right",
-}
-MEDIA_KEYS = {"play": "XF86AudioPlay", "next": "XF86AudioNext",
-              "previous": "XF86AudioPrev", "stop": "XF86AudioStop"}
+KEYS = {"enter": "Return"}
 
 
 def run(args, **kwargs):
@@ -48,26 +40,6 @@ def is_lan(address):
         return ip.is_private or ip.is_loopback
     except ValueError:
         return False
-
-
-def screen_state():
-    width, height = 1920, 1080
-    try:
-        result = run(["xrandr", "--current"])
-        match = re.search(rb"current\s+(\d+)\s+x\s+(\d+)", result.stdout)
-        if match:
-            width, height = int(match.group(1)), int(match.group(2))
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        pass
-    volume = None
-    try:
-        result = run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
-        match = re.search(rb"(\d+)%", result.stdout)
-        if match:
-            volume = int(match.group(1))
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        pass
-    return {"width": width, "height": height, "volume": volume}
 
 
 def action(payload):
@@ -103,26 +75,6 @@ def action(payload):
             run(["xdotool", "key", "--clearmodifiers", "ctrl+v"])
         except FileNotFoundError:
             run(["xdotool", "type", "--clearmodifiers", "--delay", "1", "--", value])
-    elif name == "volume":
-        command = payload.get("value")
-        args = {"up": ["+5%"], "down": ["-5%"], "mute": ["toggle"]}.get(command)
-        if args is None:
-            raise ValueError("Unsupported volume action")
-        run(["pactl", "set-sink-volume" if command != "mute" else "set-sink-mute",
-             "@DEFAULT_SINK@", *args])
-    elif name == "brightness":
-        value = max(0.35, min(1.0, float(payload.get("value", 0.8))))
-        result = run(["xrandr", "--query"])
-        outputs = re.findall(rb"^([A-Za-z0-9_.-]+) connected", result.stdout, re.M)
-        if not outputs:
-            raise RuntimeError("No connected XRandR display")
-        run(["xrandr", "--output", outputs[0].decode("ascii"),
-             "--brightness", f"{value:.2f}"])
-    elif name == "media":
-        key = MEDIA_KEYS.get(str(payload.get("value", "")))
-        if key is None:
-            raise ValueError("Unsupported media action")
-        run(["xdotool", "key", key])
     elif name == "back":
         run(["xdotool", "key", "--clearmodifiers", "Escape"])
     elif name == "home":
@@ -134,7 +86,7 @@ def action(payload):
             run(["wmctrl", "-ia", launcher_id])
     elif name == "navigate":
         direction = str(payload.get("value", "")).lower()
-        if direction not in ("left", "right", "up", "down"):
+        if direction not in ("left", "right"):
             raise ValueError("Navigation must be left, right, up or down")
         windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
         launcher_id = next((line.split(None, 3)[0] for line in windows
@@ -146,7 +98,7 @@ def action(payload):
     elif name == "close":
         run(["wmctrl", "-c", ":ACTIVE:"])
     elif name == "state":
-        return screen_state()
+        return {"ok": True}
     else:
         raise ValueError("Unknown action")
     return {"ok": True}
