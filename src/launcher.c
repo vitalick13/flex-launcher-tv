@@ -1220,9 +1220,9 @@ static void draw_screen()
             /* Selected tile gets a restrained spring/bounce animation.
                While an application starts, the same pulse acts as a loading cue. */
             if (i == (int)current_menu->highlight_position) {
-                float phase = (float)(SDL_GetTicks() % 920) / 920.0f;
+                float phase = (float)(SDL_GetTicks() % 1400) / 1400.0f;
                 float bounce = SDL_fabsf(SDL_sinf(phase * 6.2831853f));
-                scale *= 1.0f + (state.application_launching ? 0.075f : 0.035f) * bounce;
+                scale *= 1.0f + (state.application_launching ? 0.045f : 0.015f) * bounce;
             }
             SDL_Rect animated_icon;
             if (is_shelf_menu()) {
