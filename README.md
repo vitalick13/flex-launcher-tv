@@ -37,11 +37,13 @@ The Kafka wallpaper is installed separately; see [TV Edition notes](docs/TV-EDIT
 The launcher starts a small Python HTTP server on port **8765**, bound to the local network and restricted to private/loopback client addresses. Open `http://<debian-lan-ip>:8765` on a phone connected to the same trusted Wi-Fi. The six-digit pairing PIN is stored in `~/.config/flex-launcher/remote.pin`; retrieve it with:
 
 ```sh
-hostname -I
+ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}'
 cat ~/.config/flex-launcher/remote.pin
 ```
 
-The touch surface maps one finger to pointer movement, two fingers to wheel scrolling, and four simultaneous fingers to a text-entry dialog that pastes into the active desktop application. Quick actions include volume, media keys, display gamma, Escape, launcher focus and closing the active window. The remote uses `xdotool`, `xclip`, `pactl`, and `xrandr`; do not forward port 8765 to the public internet.
+The pairing PIN is also displayed on the launcher home screen below the weather label, so it does not need to be retrieved from a terminal. The touch surface maps one finger to pointer movement and a left click, a two-finger tap to right click, two-finger movement to scrolling, a 0.7-second hold to drag, and four simultaneous fingers to a text-entry dialog. The remote's arrow controls send Left/Right keys for launcher navigation. Quick actions include volume, media keys, display gamma, Escape, launcher focus and closing the active window. The remote uses `xdotool`, `xclip`, `pactl`, and `xrandr`; do not forward port 8765 to the public internet.
+
+When adding a website, the launcher recognizes popular domains and downloads the matching SVG brand mark from [Simple Icons](https://simpleicons.org/) into the user's local Flex Launcher icon cache. The curated domain catalogue covers services such as Gmail, Reddit, Instagram, Steam, GitHub, Netflix, Discord, and many others. Unknown domains keep the generic website icon. Simple Icons brand assets are distributed under CC0 1.0. Re-adding the same URL updates its existing card instead of creating another copy; Manage Websites also offers removal of all duplicate cards for a URL.
 
 ## About
 
@@ -84,4 +86,4 @@ Flex Launcher is a lightweight SDL launcher rather than a complete Android TV sh
 - [Compilation Guide](docs/compilation.md)
 
 ## Credits
-Flex Launcher is made possible by SDL, SDL_image, SDL_ttf, NanoSVG, inih, Numix icons and Google Material Symbols Rounded (Apache License 2.0).
+Flex Launcher is made possible by SDL, SDL_image, SDL_ttf, NanoSVG, inih, Numix icons and Google Material Symbols Rounded (Apache License 2.0), and Simple Icons (CC0 1.0).
