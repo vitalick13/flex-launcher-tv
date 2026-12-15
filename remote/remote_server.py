@@ -121,10 +121,10 @@ def action(payload):
     elif name == "back":
         active = run(["xprop", "-root", "_NET_ACTIVE_WINDOW"]).stdout.decode("utf-8", "replace")
         match = re.search(r"0x([0-9a-fA-F]+)", active)
-        active_id = match.group(1).lower() if match else ""
+        active_id = ("0x" + match.group(1).lower()) if match and match.group(1) != "0" else ""
         windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
         active_title = next((line.split(None, 3)[3] for line in windows
-                             if line.split(None, 3)[0].lower().endswith(active_id)), "")
+                             if active_id and line.split(None, 3)[0].lower() == active_id), "")
         if active_title == "Flex Launcher" or "App Switcher" in active_title:
             run(["xdotool", "key", "Escape"])
         else:
