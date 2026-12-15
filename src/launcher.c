@@ -902,6 +902,13 @@ static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool res
     return load_menu(menu, set_back_menu, reset_position);
 }
 
+static bool is_shelf_menu(void)
+{
+    return current_menu != NULL &&
+           (current_menu == default_menu ||
+            (current_menu->name != NULL && strcmp(current_menu->name, "Settings") == 0));
+}
+
 // A function to calculate the layout of the buttons
 static void calculate_button_geometry(Entry *entry, int buttons)
 {
@@ -909,29 +916,29 @@ static void calculate_button_geometry(Entry *entry, int buttons)
 
     /* The home screen is a restrained TV-style shelf grid: four columns,
        three rows. Submenus retain the original single-row layout. */
-    if (current_menu == default_menu ||
-        (current_menu != NULL && strcmp(current_menu->name, "Settings") == 0)) {
+    if (is_shelf_menu()) {
         const int columns = 4;
-        const int tile_size = 120;
-        const int row_pitch = 205;
-        geo.x_margin = geo.screen_width * 3 / 40;
-        geo.x_advance = (geo.screen_width - 2 * geo.x_margin - tile_size) / (columns - 1);
-        geo.y_margin = geo.screen_height * 16 / 100;
+        const int tile_height = MIN(132, geo.screen_height / 6);
+        const int tile_width = MIN(244, tile_height * 185 / 100);
+        const int row_pitch = tile_height + geo.font_height + config.title_padding + 54;
+        geo.x_margin = geo.screen_width * 5 / 100;
+        geo.x_advance = (geo.screen_width - 2 * geo.x_margin - tile_width) / (columns - 1);
+        geo.y_margin = geo.screen_height * 12 / 100;
         if (config.highlight) {
-            highlight->rect.w = tile_size + 2 * config.highlight_hpadding;
-            highlight->rect.h = tile_size + 2 * config.highlight_vpadding;
+            highlight->rect.w = tile_width + 2 * config.highlight_hpadding;
+            highlight->rect.h = tile_height + 2 * config.highlight_vpadding;
         }
         for (int i = 0; i < geo.num_buttons; i++) {
             int column = i % columns;
             int row = i / columns;
             entry->icon_rect.x = geo.x_margin + column * geo.x_advance;
             entry->icon_rect.y = geo.y_margin + row * row_pitch;
-            entry->icon_rect.w = tile_size;
-            entry->icon_rect.h = tile_size;
+            entry->icon_rect.w = tile_width;
+            entry->icon_rect.h = tile_height;
             entry->text_rect.x = entry->icon_rect.x +
                                  (entry->icon_rect.w - entry->text_rect.w) / 2;
-            entry->text_rect.y = entry->icon_rect.y + tile_size + entry->title_offset +
-                                 config.title_padding;
+            entry->text_rect.y = entry->icon_rect.y + tile_height + entry->title_offset +
+                                 config.title_padding + 8;
             entry = entry->next;
         }
         return;
@@ -1073,8 +1080,7 @@ static void move_right()
 // Move between home shelves without changing the horizontal selection model.
 static void move_vertical(int direction)
 {
-    if ((current_menu != default_menu &&
-         (current_menu == NULL || strcmp(current_menu->name, "Settings") != 0)) || direction == 0)
+    if (!is_shelf_menu() || direction == 0)
         return;
 
     unsigned int index = current_menu->page * config.max_buttons +
@@ -1211,11 +1217,22 @@ static void draw_screen()
                 float bounce = SDL_fabsf(SDL_sinf(phase * 6.2831853f));
                 scale *= 1.0f + (state.application_launching ? 0.075f : 0.035f) * bounce;
             }
-            SDL_Rect animated_icon = entry->icon_rect;
-            animated_icon.w = (int)(entry->icon_rect.w * scale);
-            animated_icon.h = (int)(entry->icon_rect.h * scale);
-            animated_icon.x += (entry->icon_rect.w - animated_icon.w) / 2;
-            animated_icon.y += (entry->icon_rect.h - animated_icon.h) / 2;
+            SDL_Rect animated_icon;
+            if (is_shelf_menu()) {
+                int logo_size = MIN(entry->icon_rect.h - 18, 88);
+                animated_icon.w = (int)(logo_size * scale);
+                animated_icon.h = (int)(logo_size * scale);
+                animated_icon.x = entry->icon_rect.x +
+                                  (entry->icon_rect.w - animated_icon.w) / 2;
+                animated_icon.y = entry->icon_rect.y +
+                                  (entry->icon_rect.h - animated_icon.h) / 2;
+            } else {
+                animated_icon = entry->icon_rect;
+                animated_icon.w = (int)(entry->icon_rect.w * scale);
+                animated_icon.h = (int)(entry->icon_rect.h * scale);
+                animated_icon.x += (entry->icon_rect.w - animated_icon.w) / 2;
+                animated_icon.y += (entry->icon_rect.h - animated_icon.h) / 2;
+            }
             SDL_SetTextureAlphaMod(icon, alpha);
             SDL_RenderCopy(renderer, icon, NULL, &animated_icon);
             SDL_SetTextureAlphaMod(icon, 255);
