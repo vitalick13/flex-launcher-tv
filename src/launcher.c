@@ -1140,7 +1140,8 @@ static void calculate_button_geometry(Entry *entry, int buttons)
         } else {
             const int content_height = row_pitch * 2 + tile_height + label_height +
                                        config.title_padding + 16;
-            geo.y_margin = MAX(64, (geo.screen_height - content_height) / 2 - 32);
+            const int centered_y = (geo.screen_height - content_height) / 2 - 32;
+            geo.y_margin = centered_y > 64 ? centered_y : 64;
         }
         if (config.highlight) {
             highlight->rect.w = tile_width + 2 * config.highlight_hpadding;
