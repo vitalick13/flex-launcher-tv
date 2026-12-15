@@ -40,7 +40,7 @@ if [ "$ACTION" = "Edit website" ]; then
     python3 - "$USER_CONFIG" "$SELECTED" "$NEW_NAME" "$NEW_URL" "$ICON" <<'PY'
 import re,sys
 p,ident,name,url,icon=sys.argv[1:]
-if any(x in name+url for x in (';','[',']','"','\\','\n','\r')): raise SystemExit("Remove reserved characters from name or URL")
+if any(x in name+url for x in (';','|','[',']','"','\\','\n','\r')): raise SystemExit("Remove reserved characters from name or URL")
 lines=open(p,encoding="utf-8").readlines()
 for i,line in enumerate(lines):
     if re.match(r"\s*Entry"+re.escape(ident)+r"\s*=",line):
