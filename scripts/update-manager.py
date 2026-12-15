@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check and install signed-by-checksum Flex Launcher GitHub releases."""
+"""Check GitHub releases and install only packages matching the release SHA256SUMS."""
 import hashlib
 import json
 import os
@@ -95,8 +95,15 @@ def check():
         info(f"Доступно обновление Flex Launcher {release['version']} "
              f"(сейчас {current_version()}).\n\nТеперь нажми «Download updates».")
         return 0
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            info("В репозитории пока нет опубликованного релиза Flex Launcher. "
+                 "Обновления появятся после первой публикации версии.", True)
+        else:
+            info("Не удалось проверить обновления: " + str(exc), True)
+        return 1
     except (OSError, ValueError, KeyError, urllib.error.URLError,
-            urllib.error.HTTPError, json.JSONDecodeError, RuntimeError) as exc:
+            json.JSONDecodeError, RuntimeError) as exc:
         info("Не удалось проверить обновления: " + str(exc), True)
         return 1
 
@@ -170,6 +177,9 @@ def install_and_restart(package_path):
 
 def install():
     try:
+        if not STATE_FILE.is_file():
+            info("Сначала нажми «Check updates», чтобы найти доступную версию.", True)
+            return 1
         state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
         latest = latest_release()
         if latest["tag"] != state.get("tag"):
