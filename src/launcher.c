@@ -1048,8 +1048,17 @@ static int load_menu(Menu *menu, bool set_back_menu, bool reset_position)
         current_menu->highlight_position = 0;
         current_menu->page = 0;
     }
-    else
+    else {
         current_entry = current_menu->last_selected_entry;
+        /* ResetOnBack=false must still be safe on a menu that has never
+           recorded a selection (notably the first return from Apps). */
+        if (current_entry == NULL) {
+            current_entry = current_menu->first_entry;
+            current_menu->root_entry = current_entry;
+            current_menu->highlight_position = 0;
+            current_menu->page = 0;
+        }
+    }
 
     buttons = current_menu->num_entries - (current_menu->page)*menu_page_capacity(current_menu);
     if (buttons > menu_page_capacity(current_menu))
@@ -1252,6 +1261,9 @@ static void move_left()
 static void move_right()
 {
     if (is_dashboard_menu() && current_menu->highlight_position == 4) {
+        /* Preserve the Dashboard focus before opening Apps so Back can
+           restore it even when this is the first menu opened after launch. */
+        current_menu->last_selected_entry = current_entry;
         load_menu_by_name("Apps", true, true);
         return;
     }
@@ -1476,13 +1488,11 @@ static void draw_screen()
                         config.title_padding + 20
                 };
                 SDL_SetRenderDrawColor(renderer, 224, 211, 255, 235);
-                const int radius = 20;
                 for (int inset = 0; inset < 3; inset++) {
                     SDL_Rect outline = { focus.x + inset, focus.y + inset,
                                          focus.w - inset * 2, focus.h - inset * 2 };
                     SDL_RenderDrawRect(renderer, &outline);
                 }
-                UNUSED(radius);
             } else {
                 SDL_RenderCopy(renderer, highlight->texture, NULL, &highlight->rect);
             }
