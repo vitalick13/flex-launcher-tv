@@ -52,7 +52,7 @@ def start():
     BASE.mkdir(parents=True, exist_ok=True)
     with LOG_FILE.open("ab") as log:
         process = subprocess.Popen(
-            [binary, "-fs", "-n", "Flex Launcher"],
+            [binary, "-fs", "-scrsv", "1", "-n", "Flex Launcher"],
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
             start_new_session=True, close_fds=True
         )
