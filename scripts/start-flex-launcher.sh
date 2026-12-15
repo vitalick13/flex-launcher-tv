@@ -436,6 +436,7 @@ if main and system:
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 PY
+    python3 /usr/share/flex-launcher/scripts/refresh-website-icons.py "$USER_CONFIG"
     exec /usr/bin/flex-launcher -c "$USER_CONFIG"
 fi
 exec /usr/bin/flex-launcher -c /usr/share/flex-launcher/config.ini
