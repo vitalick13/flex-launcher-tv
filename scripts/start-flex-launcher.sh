@@ -219,6 +219,26 @@ if main and system:
                 normalized.append(line)
         lines[st+1:en] = normalized
 
+    # Add the first native system-control entry to existing user configs.
+    settings = bounds("Settings")
+    if settings:
+        st, en = settings
+        settings_lines = lines[st+1:en]
+        action = ":fork python3 /usr/share/flex-launcher/scripts/system-settings.py"
+        if not any(action in line for line in settings_lines):
+            settings_lines.append(
+                "Entry1=System Control;/usr/share/flex-launcher/assets/icons/settings.svg;" + action + "\\n"
+            )
+            normalized = []
+            number = 1
+            for line in settings_lines:
+                if re.match(r"^\\s*Entry\\d+\\s*=", line):
+                    normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\\n")
+                    number += 1
+                else:
+                    normalized.append(line)
+            lines[st+1:en] = normalized
+
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 PY
