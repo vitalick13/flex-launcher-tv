@@ -4,7 +4,7 @@ set -eu
 SYSTEM_CONFIG="/usr/share/flex-launcher/config.ini"
 USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/flex-launcher"
 USER_CONFIG="$USER_DIR/config.ini"
-ICON="/usr/share/flex-launcher/assets/icons/pinterest.svg"
+ICON="/usr/share/flex-launcher/assets/icons/website.svg"
 
 mkdir -p "$USER_DIR"
 [ -f "$USER_CONFIG" ] || cp "$SYSTEM_CONFIG" "$USER_CONFIG"
