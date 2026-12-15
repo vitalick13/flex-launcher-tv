@@ -118,7 +118,7 @@ jobs:
             --exclude=.git -C uxplay-src .
       - name: Validate Python and shell helpers
         run: |
-          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/system-settings.py scripts/update-manager.py scripts/manage-websites.sh
+          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/system-settings.py scripts/update-manager.py
           bash -n scripts/add-website.sh scripts/start-flex-launcher.sh
           python3 tests/test_website_icons.py
       - name: Download and stage 600 offline brand SVG icons
@@ -149,7 +149,7 @@ jobs:
           dpkg-deb --contents "$PACKAGE" | grep -q '/scripts/website-icons.py$'
           ICON_COUNT="$(dpkg-deb --contents "$PACKAGE" | grep -c '/assets/icons/brands/.*\.svg$')"
           test "$ICON_COUNT" -eq 600
-          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.1.4'
+          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.0'
           (cd build && sha256sum *.deb > SHA256SUMS)
           ls -lh build/*.deb build/SHA256SUMS
       - name: Upload Debian package
@@ -161,13 +161,13 @@ jobs:
             build/SHA256SUMS
           if-no-files-found: error
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.1.3-ui-overhaul'
+        if: startsWith(github.ref, 'refs/tags/tv-v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
             build/*.deb
             build/SHA256SUMS
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.1.4' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.2.0' }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           make_latest: true

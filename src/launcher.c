@@ -26,6 +26,8 @@ static void refresh_window_geometry(void);
 static void create_vignette(void);
 static void create_brand_label(void);
 static void draw_material_card(SDL_Rect rect);
+static void update_wallpaper_palette(const char *path);
+static void invalidate_menu_textures(void);
 #ifdef __unix__
 static void create_app_overlay(void);
 static void update_app_overlay(void);
@@ -59,6 +61,8 @@ static void choose_wallpaper(void);
 static void load_saved_wallpaper(void);
 static int weather_fetch_thread(void *data);
 static void update_weather(void);
+static int media_fetch_thread(void *data);
+static void update_media_widget(void);
 static void start_weather_update(void);
 static void poll_gamepad(void);
 static void init_gamepad(Gamepad **gamepad, int device_index);
@@ -97,6 +101,9 @@ Config config = {
     .chroma_key_color.a               = DEFAULT_CHROMA_KEY_COLOR_A,
     .background_color.a               = 0xFF,
     .background_overlay               = DEFAULT_BACKGROUND_OVERLAY,
+    .auto_wallpaper_theme              = true,
+    .accent_text_enabled               = false,
+    .music_widget_enabled               = true,
     .background_overlay_color.r       = DEFAULT_BACKGROUND_OVERLAY_COLOR_R,
     .background_overlay_color.g       = DEFAULT_BACKGROUND_OVERLAY_COLOR_G,
     .background_overlay_color.b       = DEFAULT_BACKGROUND_OVERLAY_COLOR_B,
@@ -224,6 +231,8 @@ Uint32 delay_period;
 Uint32 repeat_period;
 static Uint32 menu_animation_started = 0;
 static bool dashboard_catalog_transition = false;
+static SDL_Color wallpaper_accent = { 66, 126, 196, 255 };
+static SDL_Color wallpaper_subaccent = { 205, 224, 248, 255 };
 
 #ifdef __unix__
 static SDL_Thread *weather_thread = NULL;
@@ -234,6 +243,12 @@ static SDL_Rect weather_rect = { 48, 68, 0, 0 };
 static SDL_Texture *remote_pin_texture = NULL;
 static SDL_Rect remote_pin_rect = { 48, 102, 0, 0 };
 static Uint32 weather_last_update = 0;
+static SDL_Thread *media_thread = NULL;
+static SDL_atomic_t media_ready;
+static char media_result[256] = "";
+static SDL_Texture *media_texture = NULL;
+static SDL_Rect media_rect = { 48, 136, 0, 0 };
+static Uint32 media_last_update = 0;
 #endif
 
 
@@ -254,10 +269,35 @@ static void init_sdl()
     if (SDL_Init(sdl_flags) < 0)
         log_fatal("Could not initialize SDL\n%s", SDL_GetError());
 
-    SDL_GetDesktopDisplayMode(0, &display_mode);
+    /* Some X11 drivers (notably projector / HDMI hotplug setups) report
+       a zero refresh rate through SDL. Dividing by it raises SIGFPE before
+       the launcher can even create its window. Keep timing deterministic. */
+    if (SDL_GetDesktopDisplayMode(0, &display_mode) < 0) {
+        log_error("Could not query desktop display mode: %s", SDL_GetError());
+        memset(&display_mode, 0, sizeof(display_mode));
+        display_mode.w = 1280;
+        display_mode.h = 720;
+        display_mode.refresh_rate = 60;
+    }
+    if (display_mode.w <= 0 || display_mode.h <= 0) {
+        SDL_Rect bounds = {0, 0, 0, 0};
+        if (SDL_GetDisplayBounds(0, &bounds) == 0) {
+            display_mode.w = bounds.w;
+            display_mode.h = bounds.h;
+        } else {
+            display_mode.w = 1280;
+            display_mode.h = 720;
+        }
+    }
+    if (display_mode.refresh_rate <= 0) {
+        log_error("Display refresh rate unavailable; using 60 Hz timing");
+        display_mode.refresh_rate = 60;
+    }
     geo.screen_width = display_mode.w;
     geo.screen_height = display_mode.h;
     refresh_period = 1000 / (Uint32) display_mode.refresh_rate;
+    if (refresh_period == 0)
+        refresh_period = 1;
     geo.screen_margin = (int) (SCREEN_MARGIN * (float) geo.screen_height);
 }
 
@@ -401,11 +441,85 @@ static void create_vignette(void)
         SDL_SetTextureBlendMode(vignette_texture, SDL_BLENDMODE_BLEND);
 }
 
-/* Material 3 surface container used behind each home-screen app tile. */
+/* Extract a restrained accent from the most common saturated wallpaper colour. */
+static void update_wallpaper_palette(const char *path)
+{
+    if (!config.auto_wallpaper_theme || path == NULL || *path == '\0')
+        return;
+    SDL_Surface *loaded = IMG_Load(path);
+    if (loaded == NULL)
+        return;
+    SDL_Surface *surface = SDL_ConvertSurfaceFormat(loaded, SDL_PIXELFORMAT_RGBA32, 0);
+    SDL_FreeSurface(loaded);
+    if (surface == NULL)
+        return;
+
+    unsigned int bins[4096] = {0};
+    unsigned int best_count = 0;
+    unsigned int best_bin = 0;
+    const int step_x = surface->w > 96 ? surface->w / 96 : 1;
+    const int step_y = surface->h > 96 ? surface->h / 96 : 1;
+    for (int y = 0; y < surface->h; y += step_y) {
+        const Uint32 *row = (const Uint32 *)((const Uint8 *)surface->pixels + y * surface->pitch);
+        for (int x = 0; x < surface->w; x += step_x) {
+            Uint8 red, green, blue, alpha;
+            SDL_GetRGBA(row[x], surface->format, &red, &green, &blue, &alpha);
+            const Uint8 maximum = red > green ? (red > blue ? red : blue)
+                                             : (green > blue ? green : blue);
+            const Uint8 minimum = red < green ? (red < blue ? red : blue)
+                                             : (green < blue ? green : blue);
+            if (alpha < 180 || maximum < 42 || maximum - minimum < 26 || minimum > 232)
+                continue;
+            const unsigned int bin = ((unsigned int)(red >> 4) << 8) |
+                                     ((unsigned int)(green >> 4) << 4) |
+                                     (unsigned int)(blue >> 4);
+            const unsigned int count = ++bins[bin];
+            if (count > best_count) {
+                best_count = count;
+                best_bin = bin;
+            }
+        }
+    }
+    SDL_FreeSurface(surface);
+    if (best_count == 0)
+        return;
+
+    wallpaper_accent.r = (Uint8)((((best_bin >> 8) & 15u) << 4) + 8u);
+    wallpaper_accent.g = (Uint8)((((best_bin >> 4) & 15u) << 4) + 8u);
+    wallpaper_accent.b = (Uint8)(((best_bin & 15u) << 4) + 8u);
+    wallpaper_accent.a = 255;
+    /* A softer, lighter companion colour is used for optional label tinting. */
+    wallpaper_subaccent.r = (Uint8)(wallpaper_accent.r + (255 - wallpaper_accent.r) * 0.58f);
+    wallpaper_subaccent.g = (Uint8)(wallpaper_accent.g + (255 - wallpaper_accent.g) * 0.58f);
+    wallpaper_subaccent.b = (Uint8)(wallpaper_accent.b + (255 - wallpaper_accent.b) * 0.58f);
+    wallpaper_subaccent.a = 255;
+}
+
+static void invalidate_menu_textures(void)
+{
+    for (Menu *menu = config.first_menu; menu != NULL; menu = menu->next) {
+        for (Entry *entry = menu->first_entry; entry != NULL; entry = entry->next) {
+            if (entry->icon) SDL_DestroyTexture(entry->icon);
+            if (entry->icon_selected) SDL_DestroyTexture(entry->icon_selected);
+            if (entry->title_texture) SDL_DestroyTexture(entry->title_texture);
+            entry->icon = NULL;
+            entry->icon_selected = NULL;
+            entry->title_texture = NULL;
+        }
+        menu->rendered = false;
+    }
+}
+
+/* Material 3 surface container tinted from the current wallpaper palette. */
 static void draw_material_card(SDL_Rect rect)
 {
     const int radius = 24;
-    const SDL_Color surface = { 33, 31, 38, 218 };
+    const SDL_Color surface = {
+        (Uint8)(24 + wallpaper_accent.r * 0.20f),
+        (Uint8)(26 + wallpaper_accent.g * 0.20f),
+        (Uint8)(34 + wallpaper_accent.b * 0.20f),
+        226
+    };
     SDL_SetRenderDrawColor(renderer, surface.r, surface.g, surface.b, surface.a);
     SDL_Rect middle = { rect.x, rect.y + radius, rect.w, rect.h - radius * 2 };
     SDL_RenderFillRect(renderer, &middle);
@@ -634,8 +748,12 @@ static void cleanup()
 #ifdef __unix__
     if (weather_thread != NULL)
         SDL_WaitThread(weather_thread, NULL);
+    if (media_thread != NULL)
+        SDL_WaitThread(media_thread, NULL);
     if (weather_texture != NULL)
         SDL_DestroyTexture(weather_texture);
+    if (media_texture != NULL)
+        SDL_DestroyTexture(media_texture);
     if (remote_pin_texture != NULL)
         SDL_DestroyTexture(remote_pin_texture);
 #endif
@@ -1186,6 +1304,8 @@ static void render_buttons(Menu *menu)
     Entry *entry;
     int h;
     TextInfo menu_title_info = title_info;
+    if (config.auto_wallpaper_theme && config.accent_text_enabled)
+        menu_title_info.color = &wallpaper_subaccent;
     bool tv_shelf = menu == default_menu ||
         (menu->name != NULL &&
          (strcmp(menu->name, "Apps") == 0 || strcmp(menu->name, "Settings") == 0 ||
@@ -1466,6 +1586,15 @@ static void draw_screen()
                                       remote_pin_rect.w, remote_pin_rect.h };
                 SDL_RenderCopy(renderer, remote_pin_texture, NULL, &pin_rect);
             }
+            if (media_texture != NULL) {
+                const int max_width = header.w * 52 / 100;
+                SDL_Rect source = { 0, 0, media_rect.w < max_width ? media_rect.w : max_width,
+                                    media_rect.h };
+                SDL_Rect destination = { header.x + 34,
+                    header.y + header.h - media_rect.h - 14,
+                    source.w, media_rect.h };
+                SDL_RenderCopy(renderer, media_texture, &source, &destination);
+            }
 #endif
             if (brand_texture != NULL) {
                 SDL_Rect brand = { header.x + header.w - brand_rect.w - 30,
@@ -1555,9 +1684,42 @@ static void draw_screen()
             entry = entry-> next;
         }
 
-        // Draw screensaver
-        if (state.screensaver_active)
+        // Ambient screensaver: dim the wallpaper and show a softly drifting clock.
+        if (state.screensaver_active) {
             SDL_RenderCopy(renderer, screensaver->texture, NULL, NULL);
+            if (clk != NULL && clk->time_texture != NULL) {
+                const float phase = (float)ticks.main / 8000.0f;
+                const int drift_x = (int)(SDL_sinf(phase) * 22.0f);
+                const int drift_y = (int)(SDL_cosf(phase * 0.72f) * 12.0f);
+                SDL_Rect ambient_time = {
+                    (geo.screen_width - clk->time_rect.w * 2) / 2 + drift_x,
+                    geo.screen_height / 2 - clk->time_rect.h,
+                    clk->time_rect.w * 2,
+                    clk->time_rect.h * 2
+                };
+                SDL_RenderCopy(renderer, clk->time_texture, NULL, &ambient_time);
+                if (config.clock_show_date && clk->date_texture != NULL) {
+                    SDL_Rect ambient_date = {
+                        (geo.screen_width - clk->date_rect.w * 3 / 2) / 2 + drift_x,
+                        ambient_time.y + ambient_time.h + 18 + drift_y,
+                        clk->date_rect.w * 3 / 2,
+                        clk->date_rect.h * 3 / 2
+                    };
+                    SDL_RenderCopy(renderer, clk->date_texture, NULL, &ambient_date);
+                }
+#ifdef __unix__
+                if (weather_texture != NULL) {
+                    SDL_Rect ambient_weather = {
+                        (geo.screen_width - weather_rect.w * 3 / 2) / 2 - drift_x,
+                        geo.screen_height * 3 / 4 + drift_y,
+                        weather_rect.w * 3 / 2,
+                        weather_rect.h * 3 / 2
+                    };
+                    SDL_RenderCopy(renderer, weather_texture, NULL, &ambient_weather);
+                }
+#endif
+            }
+        }
     }
     else
         SDL_RenderFillRect(renderer, NULL);
@@ -1644,6 +1806,51 @@ static void start_weather_update(void)
     }
 }
 
+static int media_fetch_thread(void *data)
+{
+    UNUSED(data);
+    char output[256] = {0};
+    FILE *pipe = popen("timeout 2s playerctl metadata --format '{{artist}} — {{title}}' 2>/dev/null", "r");
+    if (pipe != NULL) {
+        if (fgets(output, sizeof(output), pipe) != NULL)
+            output[strcspn(output, "\r\n")] = '\0';
+        pclose(pipe);
+    }
+    copy_string(media_result, output, sizeof(media_result));
+    SDL_AtomicSet(&media_ready, 1);
+    return 0;
+}
+
+static void update_media_widget(void)
+{
+    if (!config.music_widget_enabled)
+        return;
+    if (media_thread == NULL && (media_last_update == 0 ||
+        SDL_GetTicks() - media_last_update > 5000)) {
+        SDL_AtomicSet(&media_ready, 0);
+        media_thread = SDL_CreateThread(media_fetch_thread, "Media Widget", NULL);
+        media_last_update = SDL_GetTicks();
+    }
+    if (media_thread != NULL && SDL_AtomicGet(&media_ready)) {
+        SDL_WaitThread(media_thread, NULL);
+        media_thread = NULL;
+        if (media_texture != NULL) {
+            SDL_DestroyTexture(media_texture);
+            media_texture = NULL;
+        }
+        if (media_result[0] != '\0') {
+            SDL_Color color = { 218, 226, 239, 235 };
+            SDL_Surface *surface = TTF_RenderUTF8_Blended(title_info.font, media_result, color);
+            if (surface != NULL) {
+                media_texture = SDL_CreateTextureFromSurface(renderer, surface);
+                media_rect.w = surface->w;
+                media_rect.h = surface->h;
+                SDL_FreeSurface(surface);
+            }
+        }
+    }
+}
+
 static void update_weather(void)
 {
     start_weather_update();
@@ -1695,6 +1902,11 @@ static void choose_wallpaper(void)
     config.background_image = strdup(selected);
     config.background_mode = BACKGROUND_IMAGE;
     set_draw_color();
+
+    update_wallpaper_palette(selected);
+    invalidate_menu_textures();
+    if (current_menu != NULL)
+        load_menu(current_menu, false, false);
 
     if (wallpaper_settings_path(settings_path, sizeof(settings_path))) {
         FILE *file = fopen(settings_path, "w");
@@ -2212,6 +2424,10 @@ int main(int argc, char *argv[])
         background_texture = load_texture(surface);
     }
 
+    // Derive the accent palette before the first menu textures are rendered.
+    if (config.background_mode == BACKGROUND_IMAGE)
+        update_wallpaper_palette(config.background_image);
+
     // Initialize screensaver
     if (config.screensaver_enabled)
         init_screensaver();
@@ -2412,6 +2628,7 @@ int main(int argc, char *argv[])
                 update_clock(false);
 #ifdef __unix__
             update_weather();
+            update_media_widget();
 #endif
         }
         if (state.application_launching &&

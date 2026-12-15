@@ -15,8 +15,8 @@ header{height:48px;max-width:620px;margin:auto;display:flex;align-items:center;j
 .brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:750;letter-spacing:-.3px}
 .logo{width:30px;height:30px;border-radius:10px;background:var(--blue);display:grid;place-items:center;color:white;font-size:18px}
 .status{font-size:11px;color:#aab3c2;background:#202733;border:1px solid var(--line);border-radius:99px;padding:6px 10px}
-main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px);margin:0 auto;display:grid;grid-template-rows:50px minmax(0,1fr) 48px 58px;gap:10px;padding-bottom:4px}
-.top-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px);margin:0 auto;display:grid;grid-template-rows:50px minmax(0,1fr) 40px 52px;gap:9px;padding-bottom:4px}
+.top-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .action{border:1px solid var(--line);border-radius:15px;background:linear-gradient(180deg,#222832,#171b23);color:var(--on);display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:650;min-width:0;touch-action:manipulation}
 .action:active,.nav:active{background:#303a49;transform:scale(.985)}
 .action svg{width:19px;height:19px;flex:none}
@@ -27,9 +27,15 @@ main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--saf
 .pad-inner strong{display:block;color:var(--on);font-size:16px;letter-spacing:-.2px}
 .pad-inner small{display:block;margin-top:7px;line-height:1.55;font-size:11px}
 .pad-hint{position:absolute;bottom:13px;left:0;right:0;text-align:center;color:#8792a2;font-size:10px;pointer-events:none}
-.directions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.nav{border:1px solid var(--line);border-radius:15px;background:var(--surface2);color:var(--on);font-size:22px;font-weight:700;touch-action:manipulation}
-.keyboard{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.directions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;max-width:330px;width:100%;margin:auto;min-height:0}
+.directions[hidden]{display:none}
+.nav{border:1px solid var(--line);border-radius:19px;background:linear-gradient(180deg,#303a49,#202733);color:var(--on);font-size:26px;font-weight:750;touch-action:manipulation;box-shadow:inset 0 1px #ffffff12}
+.nav:active{background:#40516a;transform:scale(.96)}
+.nav.center{background:var(--blue);border-color:#ffffff30;color:#fff;font-size:17px}
+.nav.spacer{visibility:hidden;pointer-events:none}
+.media-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.media-controls .action{background:linear-gradient(180deg,#26374b,#1a2534);font-size:18px}
+.keyboard{display:grid;grid-template-columns:1fr;gap:10px}
 .keyboard .action{background:#172b42;border-color:#0a84ff55;font-size:14px}
 .keyboard .enter{background:var(--blue);border-color:transparent;color:white;font-size:18px}
 #pair,#composer{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:24px;z-index:10}
@@ -42,16 +48,17 @@ main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--saf
 .secondary{border:1px solid var(--line);border-radius:99px;padding:12px 22px;background:#222832;color:var(--on);font-weight:600;width:100%;margin-top:8px}
 .toast{position:fixed;bottom:calc(14px + var(--safe-bottom));left:50%;transform:translateX(-50%);background:#303947;color:var(--on);padding:10px 15px;border-radius:99px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .18s;white-space:nowrap;z-index:20}
 .toast.show{opacity:1}
-@media(max-height:650px){header{height:40px}.brand{font-size:15px}.logo{width:26px;height:26px}main{height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 46px);grid-template-rows:44px minmax(0,1fr) 42px 48px;gap:7px}.pad-symbol{width:30px;height:30px;margin-bottom:5px}.pad-inner small{font-size:10px}.pad-hint{bottom:8px}}
+@media(max-height:650px){header{height:40px}.brand{font-size:15px}.logo{width:26px;height:26px}main{height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 46px);grid-template-rows:44px minmax(0,1fr) 38px 48px;gap:7px}.pad-symbol{width:30px;height:30px;margin-bottom:5px}.pad-inner small{font-size:10px}.pad-hint{bottom:8px}}
 </style>
 </head>
 <body>
 <header><div class="brand"><div class="logo">⌖</div>Flex Remote</div><div class="status" id="status">● Не подключён</div></header>
 <main>
- <section class="top-actions" aria-label="Управление окнами">
-  <button class="action" data-action="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5l14 14M19 5L5 19"/></svg>Закрыть окно</button>
-  <button class="action" data-action="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5m7-7l-7 7 7 7"/></svg>Назад</button>
-  <button class="action" data-action="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Лаунчер</button>
+ <section class="top-actions" aria-label="Управление">
+  <button class="action" data-action="close" aria-label="Закрыть окно">✕ <span>Закрыть</span></button>
+  <button class="action" data-action="back" aria-label="Назад">← <span>Назад</span></button>
+  <button class="action" data-action="home" aria-label="На главный экран">⌂ <span>Home</span></button>
+  <button class="action" id="modeToggle" aria-label="Переключить режим управления">✥ <span> D-pad</span></button>
  </section>
  <section class="touchpad" id="pad" aria-label="Тачпад">
   <div class="pad-inner">
@@ -61,32 +68,45 @@ main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--saf
   </div>
   <div class="pad-hint">Большая сенсорная область управления</div>
  </section>
- <section class="directions" aria-label="Навигация по сетке приложений">
-  <button class="nav" data-action="navigate" data-value="left" aria-label="Влево">←</button>
+ <section class="directions" id="dpad" aria-label="Крестовина управления" hidden>
+  <button class="nav spacer" tabindex="-1" aria-hidden="true"></button>
   <button class="nav" data-action="navigate" data-value="up" aria-label="Вверх">↑</button>
-  <button class="nav" data-action="navigate" data-value="down" aria-label="Вниз">↓</button>
+  <button class="nav spacer" tabindex="-1" aria-hidden="true"></button>
+  <button class="nav" data-action="navigate" data-value="left" aria-label="Влево">←</button>
+  <button class="nav center" data-action="key" data-key="enter" aria-label="Enter">OK</button>
   <button class="nav" data-action="navigate" data-value="right" aria-label="Вправо">→</button>
+  <button class="nav spacer" tabindex="-1" aria-hidden="true"></button>
+  <button class="nav" data-action="navigate" data-value="down" aria-label="Вниз">↓</button>
+  <button class="nav spacer" tabindex="-1" aria-hidden="true"></button>
+ </section>
+ <section class="media-controls" aria-label="Управление музыкой">
+  <button class="action" data-action="media" data-value="previous" aria-label="Предыдущий трек">⏮</button>
+  <button class="action" data-action="media" data-value="play-pause" aria-label="Пауза или воспроизведение">▶ / ❚❚</button>
+  <button class="action" data-action="media" data-value="next" aria-label="Следующий трек">⏭</button>
  </section>
  <section class="keyboard" aria-label="Клавиатура">
   <button class="action" id="openText"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 13h12M9 16h6"/></svg>Клавиатура</button>
-  <button class="action enter" data-action="key" data-key="enter">↵ Enter</button>
  </section>
 </main>
 <div id="pair"><div class="dialog"><h2>Подключение к Flex</h2><p>Введи шестизначный PIN с Debian-компьютера. Пульт работает только в локальной сети.</p><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><button class="primary" id="pairBtn">Подключить</button></div></div>
 <div id="composer" style="display:none"><div class="dialog"><h2>Ввод текста</h2><p>Текст будет вставлен в активное поле на компьютере.</p><textarea id="textInput" placeholder="Напиши текст или адрес сайта..."></textarea><button class="primary" id="sendText">Отправить</button><button class="secondary" id="cancelText">Отмена</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
-let pin=sessionStorage.getItem("flexPin")||"",screen={width:1920,height:1080};
+let pin=sessionStorage.getItem("flexPin")||"",screen={width:1920,height:1080},launcherActive=false,controlMode=localStorage.getItem("flexControlMode")||"touchpad";
 const $=id=>document.getElementById(id);
 function toast(message){const t=$("toast");t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
 async function api(action,data={}){if(!pin){$("pair").style.display="grid";throw Error("Нужен PIN")}
  const response=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin,action,...data})});
  const result=await response.json();if(!response.ok){if(response.status===401){pin="";sessionStorage.removeItem("flexPin");$("pair").style.display="grid"}throw Error(result.error||"Ошибка пульта")}return result}
 async function connect(){pin=$("pin").value.trim();if(!/^\d{6}$/.test(pin)){toast("Нужен шестизначный PIN");return}
- try{screen=await api("state");sessionStorage.setItem("flexPin",pin);$("pair").style.display="none";$("status").textContent="● Подключено";$("status").style.color="#9ce6b2"}
+ try{const state=await api("state");screen=state;launcherActive=!!state.launcher_active;sessionStorage.setItem("flexPin",pin);$("pair").style.display="none";$("status").textContent="● Подключено";$("status").style.color="#9ce6b2";applyMode()}
  catch(e){toast(e.message)}}
 $("pairBtn").onclick=connect;$("pin").addEventListener("keydown",e=>{if(e.key==="Enter")connect()});
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{try{await api(b.dataset.action,{value:b.dataset.value,key:b.dataset.key})}catch(e){toast(e.message)}}));
+function applyMode(){const dpad=controlMode==="dpad";$("pad").hidden=dpad;$("dpad").hidden=!dpad;$("modeToggle").innerHTML=dpad?"⌖ <span>Тачпад</span>":"✥ <span>D-pad</span>";$("modeToggle").setAttribute("aria-label",dpad?"Переключить на тачпад":"Переключить на D-pad")}
+$("modeToggle").onclick=()=>{controlMode=controlMode==="dpad"?"touchpad":"dpad";localStorage.setItem("flexControlMode",controlMode);applyMode()};
+applyMode();
+setInterval(async()=>{if(!pin)return;try{const s=await api("state");launcherActive=!!s.launcher_active}catch(e){}},500);
 function showComposer(){$("composer").style.display="grid";$("textInput").value="";setTimeout(()=>$("textInput").focus(),80)}
 $("openText").onclick=showComposer;
 $("sendText").onclick=async()=>{try{await api("text",{text:$("textInput").value});$("composer").style.display="none";toast("Текст отправлен")}catch(e){toast(e.message)}};
@@ -100,13 +120,14 @@ pad.addEventListener("pointerdown",e=>{e.preventDefault();pad.setPointerCapture(
  if(pointers.size===2){gestureHadTwo=true;twoFingerTapCandidate=[...pointers.values()].every(p=>Math.hypot(p.x-p.startX,p.y-p.startY)<12);if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}
 });
 pad.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;e.preventDefault();const p=pointers.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
- if(pointers.size===1){if(Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>6){moved=true;if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}pending.x+=dx*2.15;pending.y+=dy*2.15;if(!raf)raf=requestAnimationFrame(flushMove)}
+ if(pointers.size===1){if(Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>6){moved=true;if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}if(!launcherActive){pending.x+=dx*2.15;pending.y+=dy*2.15;if(!raf)raf=requestAnimationFrame(flushMove)}}
  else if(pointers.size===2){if(Math.abs(dx)+Math.abs(dy)>5)twoFingerTapCandidate=false;const c=centroid();if(prevCentroid){scrollCarry+=prevCentroid.y-c.y;while(Math.abs(scrollCarry)>=22){api("scroll",{direction:scrollCarry>0?"up":"down"}).catch(err=>toast(err.message));scrollCarry+=scrollCarry>0?-22:22}}prevCentroid=c}
 });
-function endPointer(e){const p=pointers.get(e.pointerId);if(!p)return;const wasSingle=pointers.size===1;const wasTap=wasSingle&&!gestureHadTwo&&!moved&&!dragging&&Math.hypot(e.clientX-p.startX,e.clientY-p.startY)<12;
+function endPointer(e){const p=pointers.get(e.pointerId);if(!p)return;const wasSingle=pointers.size===1,dx=e.clientX-p.startX,dy=e.clientY-p.startY,travel=Math.hypot(dx,dy),wasTap=wasSingle&&!gestureHadTwo&&!moved&&!dragging&&travel<12;
  if(wasSingle&&dragTimer){clearTimeout(dragTimer);dragTimer=null}pointers.delete(e.pointerId);prevCentroid=null;
  if(wasSingle&&dragging){if(raf)flushMove();api("mouseup").catch(err=>toast(err.message));dragging=false}
- else if(wasTap)api("click",{button:"left"}).catch(err=>toast(err.message));
+ else if(wasSingle&&launcherActive&&travel>=35){const direction=Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up");api("navigate",{value:direction}).catch(err=>toast(err.message))}
+ else if(wasTap){if(launcherActive)api("key",{key:"enter"}).catch(err=>toast(err.message));else api("click",{button:"left"}).catch(err=>toast(err.message))}
  if(pointers.size===0){if(twoFingerTapCandidate)api("click",{button:"right"}).catch(err=>toast(err.message));twoFingerTapCandidate=false;gestureHadTwo=false;scrollCarry=0;moved=false;dragging=false}
 }
 pad.addEventListener("pointerup",endPointer);pad.addEventListener("pointercancel",endPointer);pad.addEventListener("contextmenu",e=>e.preventDefault());

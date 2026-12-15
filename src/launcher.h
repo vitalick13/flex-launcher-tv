@@ -251,6 +251,9 @@ typedef struct {
     char *background_image; // Path to background image
     char *slideshow_directory;
     bool background_overlay;
+    bool auto_wallpaper_theme;
+    bool accent_text_enabled;
+    bool music_widget_enabled;
     SDL_Color background_overlay_color;
     char background_overlay_opacity[PERCENT_MAX_CHARS];
     Uint16 icon_size;

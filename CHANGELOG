@@ -1,3 +1,14 @@
+## v3.2.0 (in development)
+- Added a safe 60 Hz fallback when SDL/X11 reports an unavailable display refresh rate, preventing a startup divide-by-zero crash on some HDMI/projector setups.
+- Flex Remote: switchable touchpad and cross-shaped D-pad layouts, with a central Enter button.
+- Remote arrow keys are sent to the focused application and no longer activate Flex Launcher.
+- Touchpad swipes become directional navigation only while Flex Launcher is active; taps select the focused tile with Enter.
+- Added remote MPRIS controls for previous, play/pause and next.
+- Added wallpaper-derived accent colours for rounded app cards, with an optional secondary label tint.
+- Added an ambient screensaver clock/date/weather composition.
+- Added a lightweight MPRIS now-playing line to the Dashboard (requires playerctl).
+- Remaining 3.2 work: polished screensaver controls, slideshow management UI, selectable theme presets and final remote usability QA.
+
 ## v3.1.4 (2026-12-15)
 - Rework Dashboard status header: remove duplicate branding and separate clock/date from weather and remote PIN.
 - Move the Dashboard favourites shelf lower and center the Apps/Settings 4×3 grid with wider tiles sized for 1280×720.
