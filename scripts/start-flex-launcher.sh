@@ -408,6 +408,7 @@ if main and system:
         ("Show desktop", "/usr/share/flex-launcher/assets/icons/desktop.svg", ":desktop"),
         ("AirPlay", "/usr/share/flex-launcher/assets/icons/airplay.svg",
          ":fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle"),
+        ("Power", "/usr/share/flex-launcher/assets/icons/power.svg", ":submenu System"),
     ]
     for label, icon, command in settings_actions:
         if not any(command in line for line in settings_entries):
