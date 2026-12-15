@@ -290,8 +290,15 @@ static void init_sdl()
         }
     }
     if (display_mode.refresh_rate <= 0) {
-        log_error("Display refresh rate unavailable; using 60 Hz timing");
-        display_mode.refresh_rate = 60;
+        SDL_DisplayMode current_mode;
+        if (SDL_GetCurrentDisplayMode(0, &current_mode) == 0 &&
+            current_mode.refresh_rate > 0) {
+            display_mode.refresh_rate = current_mode.refresh_rate;
+        } else {
+            /* Some projectors and HDMI adapters do not expose a refresh rate.
+               Keep the safe timing fallback silent; this is not a launch error. */
+            display_mode.refresh_rate = 60;
+        }
     }
     geo.screen_width = display_mode.w;
     geo.screen_height = display_mode.h;
