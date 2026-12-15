@@ -4,7 +4,6 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
-#include <strings.h>
 #include <SDL.h>
 #include <SDL_image.h>
 #include <SDL_ttf.h>
@@ -138,7 +137,7 @@ SDL_Texture *load_icon_texture_from_file(const char *path)
         return NULL;
 
     const char *extension = strrchr(path, '.');
-    if (extension == NULL || strcasecmp(extension, ".svg") != 0)
+    if (extension == NULL || SDL_strcasecmp(extension, ".svg") != 0)
         return load_texture_from_file(path);
 
     FILE *file = fopen(path, "rb");
