@@ -78,6 +78,10 @@ def action(payload):
     elif name == "click":
         button = "3" if payload.get("button") == "right" else "1"
         run(["xdotool", "click", "--clearmodifiers", button])
+    elif name == "mousedown":
+        run(["xdotool", "mousedown", "1"])
+    elif name == "mouseup":
+        run(["xdotool", "mouseup", "1"])
     elif name == "scroll":
         direction = "4" if payload.get("direction") == "up" else "5"
         count = max(1, min(8, int(payload.get("count", 1))))
