@@ -4,22 +4,66 @@ set -eu
 unset FONTCONFIG_FILE FONTCONFIG_PATH || true
 USER_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/flex-launcher/config.ini"
 if [ -f "$USER_CONFIG" ]; then
-    # Migrate existing per-user configs without overwriting user customizations.
+    # Migrate existing configs: keep management actions inside System.
     python3 - "$USER_CONFIG" <<'PY'
 import re, sys
 path = sys.argv[1]
 with open(path, encoding="utf-8") as f:
     lines = f.readlines()
-start = next((i for i, line in enumerate(lines) if line.strip() == "[System]"), None)
-if start is not None:
+
+def bounds(section):
+    try:
+        start = next(i for i, line in enumerate(lines) if line.strip() == f"[{section}]")
+    except StopIteration:
+        return None
     end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*\[", lines[i])), len(lines))
-    section = lines[start + 1:end]
-    if not any(":desktop" in line for line in section):
-        nums = [int(m.group(1)) for line in section if (m := re.match(r"\s*Entry(\d+)\s*=", line))]
-        n = max(nums, default=0) + 1
-        lines.insert(end, f"Entry{n}=Show desktop;/usr/share/flex-launcher/assets/icons/system.png;:desktop\n")
-        with open(path, "w", encoding="utf-8") as f:
-            f.writelines(lines)
+    return start, end
+
+main = bounds("Main")
+system = bounds("System")
+if main and system:
+    ms, me = main
+    ss, se = system
+    main_entries = lines[ms+1:me]
+    system_entries = lines[ss+1:se]
+
+    # Remove old home-screen management tiles and transfer them into System.
+    moved = []
+    kept = []
+    for line in main_entries:
+        if re.match(r"\s*Entry\d+\s*=.*;\s*(?::wallpaper|:fork /usr/share/flex-launcher/scripts/(?:add|manage)-website\.sh)", line, re.I):
+            moved.append(line.split("=", 1)[1].strip())
+        else:
+            kept.append(line)
+
+    desired = [
+        ("Wallpaper", ":wallpaper"),
+        ("Add Website", ":fork /usr/share/flex-launcher/scripts/add-website.sh"),
+        ("Manage Websites", ":fork /usr/share/flex-launcher/scripts/manage-websites.sh"),
+    ]
+    for label, command in desired:
+        if not any(command in line for line in system_entries + moved):
+            moved.append(f"{label};/usr/share/flex-launcher/assets/icons/system.png;{command}")
+
+    # Rebuild main menu in order, always keeping System as its final tile.
+    system_tile = next((line.split("=",1)[1].strip() for line in kept if re.search(r";\s*:submenu\s+System\s*$", line)), None)
+    kept = [line for line in kept if not re.search(r";\s*:submenu\s+System\s*$", line)]
+    rebuilt = [f"Entry{i}={line.split('=',1)[1].strip()}\n" for i,line in enumerate(kept,1)]
+    if system_tile:
+        rebuilt.append(f"Entry{len(rebuilt)+1}={system_tile}\n")
+    lines[ms+1:me] = rebuilt
+
+    # Insert missing actions at the top of System, preserving existing System entries.
+    system = bounds("System")
+    ss, se = system
+    system_entries = lines[ss+1:se]
+    for label, command in desired:
+        if not any(command in line for line in system_entries):
+            system_entries.append(f"Entry{len(system_entries)+1}={label};/usr/share/flex-launcher/assets/icons/system.png;{command}\n")
+    normalized = [f"Entry{i}={line.split('=',1)[1].strip()}\n" for i,line in enumerate(system_entries,1)]
+    lines[ss+1:se] = normalized
+    with open(path, "w", encoding="utf-8") as f:
+        f.writelines(lines)
 PY
     exec /usr/bin/flex-launcher -c "$USER_CONFIG"
 fi
