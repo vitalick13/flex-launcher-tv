@@ -909,7 +909,8 @@ static void calculate_button_geometry(Entry *entry, int buttons)
 
     /* The home screen is a restrained TV-style shelf grid: four columns,
        three rows. Submenus retain the original single-row layout. */
-    if (current_menu == default_menu) {
+    if (current_menu == default_menu ||
+        (current_menu != NULL && strcmp(current_menu->name, "Settings") == 0)) {
         const int columns = 4;
         const int tile_size = 120;
         const int row_pitch = 205;
@@ -1053,7 +1054,8 @@ static void move_right()
 // Move between home shelves without changing the horizontal selection model.
 static void move_vertical(int direction)
 {
-    if (current_menu != default_menu || direction == 0)
+    if ((current_menu != default_menu &&
+         (current_menu == NULL || strcmp(current_menu->name, "Settings") != 0)) || direction == 0)
         return;
 
     unsigned int index = current_menu->page * config.max_buttons +
