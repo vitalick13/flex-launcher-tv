@@ -269,10 +269,35 @@ static void init_sdl()
     if (SDL_Init(sdl_flags) < 0)
         log_fatal("Could not initialize SDL\n%s", SDL_GetError());
 
-    SDL_GetDesktopDisplayMode(0, &display_mode);
+    /* Some X11 drivers (notably projector / HDMI hotplug setups) report
+       a zero refresh rate through SDL. Dividing by it raises SIGFPE before
+       the launcher can even create its window. Keep timing deterministic. */
+    if (SDL_GetDesktopDisplayMode(0, &display_mode) < 0) {
+        log_error("Could not query desktop display mode: %s", SDL_GetError());
+        memset(&display_mode, 0, sizeof(display_mode));
+        display_mode.w = 1280;
+        display_mode.h = 720;
+        display_mode.refresh_rate = 60;
+    }
+    if (display_mode.w <= 0 || display_mode.h <= 0) {
+        SDL_Rect bounds = {0, 0, 0, 0};
+        if (SDL_GetDisplayBounds(0, &bounds) == 0) {
+            display_mode.w = bounds.w;
+            display_mode.h = bounds.h;
+        } else {
+            display_mode.w = 1280;
+            display_mode.h = 720;
+        }
+    }
+    if (display_mode.refresh_rate <= 0) {
+        log_error("Display refresh rate unavailable; using 60 Hz timing");
+        display_mode.refresh_rate = 60;
+    }
     geo.screen_width = display_mode.w;
     geo.screen_height = display_mode.h;
     refresh_period = 1000 / (Uint32) display_mode.refresh_rate;
+    if (refresh_period == 0)
+        refresh_period = 1;
     geo.screen_margin = (int) (SCREEN_MARGIN * (float) geo.screen_height);
 }
 
