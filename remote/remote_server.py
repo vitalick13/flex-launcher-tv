@@ -41,6 +41,18 @@ def is_lan(address):
         return False
 
 
+def active_window_title():
+    active = run(["xprop", "-root", "_NET_ACTIVE_WINDOW"]).stdout.decode("utf-8", "replace")
+    match = re.search(r"0x([0-9a-fA-F]+)", active)
+    active_id = ("0x" + match.group(1).lower()) if match and match.group(1) != "0" else ""
+    if not active_id:
+        return ""
+    windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
+    return next((line.split(None, 3)[3] for line in windows
+                 if len(line.split(None, 3)) == 4 and
+                 line.split(None, 3)[0].lower() == active_id), "")
+
+
 def action(payload):
     name = payload.get("action")
     if name == "move":
@@ -75,13 +87,7 @@ def action(payload):
         except FileNotFoundError:
             run(["xdotool", "type", "--clearmodifiers", "--delay", "1", "--", value])
     elif name == "back":
-        active = run(["xprop", "-root", "_NET_ACTIVE_WINDOW"]).stdout.decode("utf-8", "replace")
-        match = re.search(r"0x([0-9a-fA-F]+)", active)
-        active_id = ("0x" + match.group(1).lower()) if match and match.group(1) != "0" else ""
-        windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
-        active_title = next((line.split(None, 3)[3] for line in windows
-                             if active_id and len(line.split(None, 3)) == 4 and
-                             line.split(None, 3)[0].lower() == active_id), "")
+        active_title = active_window_title()
         key = "BackSpace" if active_title == "Flex Launcher" or "App Switcher" in active_title else "Escape"
         run(["xdotool", "key", "--clearmodifiers", key])
     elif name == "home":
@@ -95,17 +101,15 @@ def action(payload):
         direction = str(payload.get("value", "")).lower()
         if direction not in ("left", "right", "up", "down"):
             raise ValueError("Navigation must be left, right, up or down")
-        windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
-        launcher_id = next((line.split(None, 3)[0] for line in windows
-                            if len(line.split(None, 3)) == 4 and
-                            line.split(None, 3)[3] == "Flex Launcher"), None)
-        if launcher_id:
-            run(["wmctrl", "-ia", launcher_id])
+        # Navigation keys are sent to the currently focused application.
+        # Never activate the launcher here: arrows must work in every app.
         run(["xdotool", "key", "--clearmodifiers", direction.capitalize()])
     elif name == "close":
         run(["wmctrl", "-c", ":ACTIVE:"])
     elif name == "state":
-        return {"ok": True}
+        title = active_window_title()
+        return {"ok": True, "launcher_active": title == "Flex Launcher",
+                "active_window": title[:120]}
     else:
         raise ValueError("Unknown action")
     return {"ok": True}
