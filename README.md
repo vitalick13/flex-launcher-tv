@@ -33,6 +33,18 @@
   </ol>
 </details>
 
+## TV Edition (Debian / XFCE)
+
+This fork ships a living-room preset for Debian 12/13 on X11:
+- YouTube, Kinopoisk, Spotify Web, ChatGPT and Telegram shortcuts opened in Falkon.
+- Built-in 24-hour clock with date.
+- Dark navy background, larger TV-readable labels and a rounded cyan selection highlight.
+- A small System submenu for shutdown, restart and sleep.
+
+The preset is generated into the installed default configuration at build time. Existing user configuration files are not overwritten by package installation.
+
+See [TV Edition notes](docs/TV-EDITION.md) for the current scope and ideas for a more Android TV-like interface.
+
 ## About
 Flex Launcher is a customizable application launcher and front end designed with a TV-friendly [10 foot user interface](https://en.wikipedia.org/wiki/10-foot_user_interface), intending to mimic the look and feel of a streaming box or game console. Flex Launcher allows you to launch applications on your HTPC or couch gaming PC entirely by use of a TV remote or a gamepad. No keyboard or mouse required!
 
