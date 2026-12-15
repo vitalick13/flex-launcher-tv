@@ -80,7 +80,6 @@ if (UNIX)
     message(FATAL_ERROR "Remote wrapper syntax check failed: ${REMOTE_WRAPPER_SYNTAX_ERROR}")
   endif ()
 endif ()
-endif ()
 
 # Find dependencies - Windows
 if (WIN32)
