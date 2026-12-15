@@ -120,18 +120,18 @@ MusicWidget=true
 
 # Main Dashboard: four pinned starter apps plus direct Settings access.
 [@DEFAULT_MENU@]
-Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
-Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.kinopoisk.ru"
-Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
-Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
+Entry1=YouTube;@ICONS_PREFIX@brands/youtube.svg;chromium --kiosk --app="https://www.youtube.com"
+Entry2=Kinopoisk;@ICONS_PREFIX@brands/kinopoisk.svg;chromium --kiosk --app="https://hd.kinopoisk.ru"
+Entry3=Spotify;@ICONS_PREFIX@brands/spotify.svg;chromium --kiosk --app="https://open.spotify.com"
+Entry4=ChatGPT;@ICONS_PREFIX@brands/openai.svg;chromium --kiosk --app="https://chatgpt.com"
 Entry5=Settings;@ICONS_PREFIX@settings.svg;:submenu Settings
 
 [Apps]
-Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
-Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.kinopoisk.ru"
-Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
-Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
-Entry5=Telegram;@ICONS_PREFIX@telegram.svg;chromium --kiosk --app="https://web.telegram.org"
+Entry1=YouTube;@ICONS_PREFIX@brands/youtube.svg;chromium --kiosk --app="https://www.youtube.com"
+Entry2=Kinopoisk;@ICONS_PREFIX@brands/kinopoisk.svg;chromium --kiosk --app="https://hd.kinopoisk.ru"
+Entry3=Spotify;@ICONS_PREFIX@brands/spotify.svg;chromium --kiosk --app="https://open.spotify.com"
+Entry4=ChatGPT;@ICONS_PREFIX@brands/openai.svg;chromium --kiosk --app="https://chatgpt.com"
+Entry5=Telegram;@ICONS_PREFIX@brands/telegram.svg;chromium --kiosk --app="https://web.telegram.org"
 
 [System]
 Entry1=Shutdown;@ICONS_PREFIX@power.svg;:shutdown
