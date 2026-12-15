@@ -3,7 +3,9 @@
 #include <string.h>
 #include <stdbool.h>
 #include <time.h>
+#ifdef __unix__
 #include <sys/stat.h>
+#endif
 #include <SDL.h>
 #include <SDL_syswm.h>
 #include <SDL_image.h>
@@ -822,6 +824,7 @@ static void draw_screen()
 }
 
 
+#ifdef __unix__
 /* Store user wallpaper selection outside /usr/share so package upgrades preserve it. */
 static bool wallpaper_settings_path(char *path, size_t size)
 {
@@ -901,6 +904,10 @@ static void choose_wallpaper(void)
             log_error("Could not save wallpaper setting to %s", settings_path);
     }
 }
+#else
+static void load_saved_wallpaper(void) {}
+static void choose_wallpaper(void) {}
+#endif
 
 // A function to execute the user's command
 static void execute_command(const char *command)
