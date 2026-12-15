@@ -916,6 +916,10 @@ static void calculate_button_geometry(Entry *entry, int buttons)
         geo.x_margin = geo.screen_width * 3 / 40;
         geo.x_advance = (geo.screen_width - 2 * geo.x_margin - tile_size) / (columns - 1);
         geo.y_margin = geo.screen_height * 16 / 100;
+        if (config.highlight) {
+            highlight->rect.w = tile_size + 2 * config.highlight_hpadding;
+            highlight->rect.h = tile_size + 2 * config.highlight_vpadding;
+        }
         for (int i = 0; i < geo.num_buttons; i++) {
             int column = i % columns;
             int row = i / columns;
