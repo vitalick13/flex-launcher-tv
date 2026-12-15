@@ -150,16 +150,23 @@ class Handler(BaseHTTPRequestHandler):
         if not is_lan(self.client_address[0]):
             self.send_error(403)
             return
-        if self.path not in ("/", "/index.html"):
+        request_path = self.path.split("?", 1)[0]
+        if request_path in ("/", "/index.html"):
+            file_path = Path(self.server.web_root) / "index.html"
+            content_type = "text/html; charset=utf-8"
+        elif re.fullmatch(r"/icons/[a-z0-9-]+\\.svg", request_path):
+            file_path = Path(self.server.icon_root) / request_path.rsplit("/", 1)[1]
+            content_type = "image/svg+xml"
+        else:
             self.send_error(404)
             return
         try:
-            body = (Path(self.server.web_root) / "index.html").read_bytes()
+            body = file_path.read_bytes()
         except OSError:
-            self.send_error(500)
+            self.send_error(404)
             return
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -203,6 +210,7 @@ def main():
     server.daemon_threads = True
     server.pin = pin
     server.web_root = args.web_root
+    server.icon_root = "/usr/share/flex-launcher/assets/icons"
     print(f"Flex Remote listening on 0.0.0.0:{args.port}", flush=True)
     print(f"Pairing PIN: {pin}", flush=True)
     try:
