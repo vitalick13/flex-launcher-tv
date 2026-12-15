@@ -1114,15 +1114,25 @@ static void calculate_button_geometry(Entry *entry, int buttons)
     if (is_shelf_menu()) {
         const bool dashboard = is_dashboard_menu();
         const int columns = dashboard ? 5 : 4;
-        const int side_margin = geo.screen_width * 6 / 100;
-        const int gap = dashboard ? 36 : 28;
-        const int tile_height = dashboard ? MIN(148, geo.screen_height / 6) : MIN(142, geo.screen_height / 5);
+        const int side_margin = geo.screen_width * 5 / 100;
+        const int gap = dashboard ? 38 : 36;
+        /* Fit the full three-row catalogue on 720p as well as 1080p displays. */
+        const int tile_height = dashboard ? MIN(132, geo.screen_height / 6)
+                                          : MIN(116, geo.screen_height / 7);
         const int max_tile_width = (geo.screen_width - 2 * side_margin - (columns - 1) * gap) / columns;
-        const int tile_width = dashboard ? MIN(220, max_tile_width) : MIN(tile_height * 175 / 100, max_tile_width);
-        const int row_pitch = tile_height + geo.font_height + config.title_padding + (dashboard ? 22 : 34);
+        const int tile_width = dashboard ? MIN(210, max_tile_width)
+                                          : MIN(tile_height * 165 / 100, max_tile_width);
+        const int label_height = config.titles_enabled ? geo.font_height : 0;
+        const int row_pitch = tile_height + label_height + config.title_padding + 40;
         geo.x_margin = (geo.screen_width - (columns * tile_width + (columns - 1) * gap)) / 2;
         geo.x_advance = tile_width + gap;
-        geo.y_margin = dashboard ? geo.screen_height * 69 / 100 : geo.screen_height * 17 / 100;
+        if (dashboard) {
+            geo.y_margin = geo.screen_height * 52 / 100;
+        } else {
+            const int content_height = row_pitch * 2 + tile_height + label_height +
+                                       config.title_padding + 16;
+            geo.y_margin = MAX(64, (geo.screen_height - content_height) / 2 - 32);
+        }
         if (config.highlight) {
             highlight->rect.w = tile_width + 2 * config.highlight_hpadding;
             highlight->rect.h = tile_height + 2 * config.highlight_vpadding;
@@ -1180,18 +1190,20 @@ static void render_buttons(Menu *menu)
 // A function to move the selection left when clicked by user
 static void move_left()
 {
-    /* The Apps catalogue is a separate screen: left always returns home. */
-    if (is_apps_menu() && current_menu->page == 0 &&
-        current_menu->highlight_position == 0) {
-        load_back_menu(current_menu);
-        return;
+    /* On Apps, the left edge of every row is a direct route back home. */
+    if (is_apps_menu()) {
+        const unsigned int index = current_menu->page * menu_page_capacity(current_menu) +
+                                   current_menu->highlight_position;
+        if (index % 4 == 0) {
+            load_back_menu(current_menu);
+            return;
+        }
     }
     if (is_shelf_menu()) {
         unsigned int index = current_menu->page * menu_page_capacity(current_menu) +
                              current_menu->highlight_position;
         const unsigned int columns = is_dashboard_menu() ? 5 : 4;
-        if (index % columns == 0 &&
-            !(current_menu->page > 0 && current_menu->highlight_position == 0))
+        if (index % columns == 0)
             return;
     }
 
@@ -1351,7 +1363,15 @@ static void load_submenu(const char *submenu)
 // A function to load the previous menu
 static void load_back_menu(Menu *menu)
 {
-    load_menu(menu->back, false, config.reset_on_back);
+    if (menu == NULL)
+        return;
+
+    /* Some configurations can start directly in Apps without a parent menu. */
+    Menu *destination = menu->back;
+    if (destination == NULL && menu != default_menu)
+        destination = default_menu;
+    if (destination != NULL)
+        load_menu(destination, false, config.reset_on_back);
 }
 
 // A function to update the screen with all visible textures
@@ -1403,10 +1423,10 @@ static void draw_screen()
         for (int i = 0; i < geo.num_buttons; i++) {
             int title_height = config.titles_enabled ? card_entry->text_rect.h : 0;
             SDL_Rect card = {
-                card_entry->icon_rect.x - 14,
-                card_entry->icon_rect.y - 14,
-                card_entry->icon_rect.w + 28,
-                card_entry->icon_rect.h + title_height + config.title_padding + 28
+                card_entry->icon_rect.x - 8,
+                card_entry->icon_rect.y - 8,
+                card_entry->icon_rect.w + 16,
+                card_entry->icon_rect.h + title_height + config.title_padding + 16
             };
             draw_material_card(card);
             card_entry = card_entry->next;
@@ -1444,7 +1464,7 @@ static void draw_screen()
             }
             SDL_Rect animated_icon;
             if (is_shelf_menu()) {
-                int logo_size = MIN(entry->icon_rect.h - 18, 88);
+                int logo_size = MIN(entry->icon_rect.h - 18, 76);
                 animated_icon.w = (int)(logo_size * scale);
                 animated_icon.h = (int)(logo_size * scale);
                 animated_icon.x = entry->icon_rect.x +
