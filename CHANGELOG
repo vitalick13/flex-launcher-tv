@@ -7,6 +7,14 @@ v2.2.15 (2026-12-15)
 - Prevent duplicate website cards and add one-action cleanup for duplicate URLs
 - Keep Add Website and Manage Websites only inside the System menu
 
+v2.2.14 (2026-12-15)
+- Add a Material 3 dark home-screen treatment with rounded app surfaces and Inter typography
+- Add a PIN-protected LAN touch remote with pointer movement, drag, two-finger scrolling and four-finger text entry
+- Add quick controls for volume, media, display gamma and window navigation
+- Replace fork-specific utility icons with high-resolution Material Symbols Rounded SVG assets
+- Repair website management so duplicate cards can be edited or removed individually
+- Migrate previous default theme values while preserving user customizations
+
 v2.2 (2024-11-24)
 - Make application timeout configurable
 - Add WrapEntries feature
