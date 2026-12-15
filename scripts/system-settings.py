@@ -282,6 +282,8 @@ def audio_page():
             return
         if action == "level":
             microphone_level_test()
+            continue
+        elif action in ("output", "input"):
             devices, backend = audio_devices(action)
             if not devices:
                 info("Аудиоустройства не обнаружены. Проверь PipeWire/WirePlumber или PulseAudio.")
