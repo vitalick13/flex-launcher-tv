@@ -183,11 +183,6 @@ SDL_Texture *vignette_texture           = NULL;
 SDL_Texture *brand_texture              = NULL;
 SDL_Rect brand_rect                     = { 48, 22, 0, 0 };
 #ifdef __unix__
-#define APP_OVERLAY_MAX_WINDOWS 32
-typedef struct {
-    unsigned long id;
-    char title[160];
-} AppOverlayWindow;
 static SDL_Window *app_overlay_window = NULL;
 static SDL_Renderer *app_overlay_renderer = NULL;
 static bool app_overlay_visible = false;
@@ -1307,7 +1302,7 @@ static void execute_command(const char *command)
             const SDL_MessageBoxData message = {
                 SDL_MESSAGEBOX_WARNING, window, "Confirm shutdown",
                 "The computer will shut down. Save your work first.",
-                SDL_arraysize(buttons), buttons, NULL
+                2, buttons, NULL
             };
             int selected = 0;
             if (SDL_ShowMessageBox(&message, &selected) == 0 && selected == 1)
