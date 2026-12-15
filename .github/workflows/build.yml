@@ -116,6 +116,10 @@ jobs:
           DESTDIR="$PWD/build/uxplay-stage" cmake --install uxplay-build
           tar -czf build/third-party/uxplay-1.73.7-source.tar.gz \
             --exclude=.git -C uxplay-src .
+      - name: Validate Python and shell helpers
+        run: |
+          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/system-settings.py scripts/update-manager.py scripts/manage-websites.sh
+          bash -n scripts/add-website.sh scripts/start-flex-launcher.sh
       - name: Download and stage 600 offline brand SVG icons
         run: |
           curl -fsSL --retry 3 https://registry.npmjs.org/simple-icons/-/simple-icons-16.41.0.tgz -o /tmp/simple-icons.tgz
