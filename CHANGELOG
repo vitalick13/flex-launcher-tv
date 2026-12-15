@@ -1,3 +1,10 @@
+## v3.1.3 (2026-12-15)
+- Fix Apps Library return navigation from the left edge of every row and guard missing parent-menu pointers.
+- Rebalance the 4×3 catalogue grid so all three rows fit on 720p displays with clear gutters.
+- Redesign the Dashboard status area as a dedicated clock, date, weather and remote-PIN header panel.
+- Replace the bright blue shelf focus treatment with a restrained lavender outline.
+- Standardize TV label typography around Inter with consistent default sizing.
+
 ## v2.2.16
 - Fixed website selection in Manage Websites across Zenity output formats; edit, delete-one and delete-duplicates now resolve the selected Entry ID consistently.
 - Initialize the per-user configuration on first launch so website cards appear immediately without restarting the launcher.
