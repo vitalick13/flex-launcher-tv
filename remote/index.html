@@ -33,7 +33,7 @@ input[type=range]{width:100%;accent-color:var(--primary)}
 .pad-inner strong{display:block;color:var(--on);font-size:16px}
 .pad-inner small{display:block;margin-top:5px;line-height:1.5;font-size:12px}
 .pad-hint{position:absolute;bottom:15px;left:0;right:0;text-align:center;color:#aaa3b2;font-size:11px;pointer-events:none}
-.pad-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.pad-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
 .pill{border:1px solid var(--outline);border-radius:18px;background:var(--surface2);color:var(--on);padding:14px;font-size:18px;font-weight:700}
 #pair{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:24px;z-index:10}
 .dialog{width:min(100%,390px);background:var(--surface);border-radius:28px;padding:24px;border:1px solid var(--outline)}
@@ -74,7 +74,9 @@ input[type=range]{width:100%;accent-color:var(--primary)}
 <div class="pad-hint">Четыре пальца одновременно — ввод текста</div>
 </div>
 <div class="pad-buttons">
+<span></span><button class="pill" data-action="navigate" data-value="up" aria-label="Вверх">↑</button><span></span>
 <button class="pill" data-action="navigate" data-value="left" aria-label="Влево">←</button>
+<button class="pill" data-action="navigate" data-value="down" aria-label="Вниз">↓</button>
 <button class="pill" data-action="navigate" data-value="right" aria-label="Вправо">→</button>
 </div>
 </section>
