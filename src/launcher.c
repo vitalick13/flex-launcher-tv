@@ -1243,7 +1243,7 @@ static void move_vertical(int direction)
     unsigned int index = current_menu->page * config.max_buttons +
                          current_menu->highlight_position;
     unsigned int target = index;
-    const unsigned int columns = 4;
+    const unsigned int columns = is_dashboard_menu() ? 5 : 4;
 
     if (direction < 0) {
         if (index < columns)
