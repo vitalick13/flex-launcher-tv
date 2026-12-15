@@ -254,7 +254,7 @@ def quick_settings_page():
             rows.append(("Wi-Fi · " + (wifi or "unknown"), "wifi"))
         if has("bluetoothctl"):
             _, bt, _ = run(["bluetoothctl", "show"])
-            powered = bool(re.search(r"Powered:\\s*yes", bt, re.I))
+            powered = bool(re.search(r"Powered:\s*yes", bt, re.I))
             rows.append(("Bluetooth · " + ("On" if powered else "Off"), "bluetooth"))
         if has("wpctl"):
             _, vol, _ = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
@@ -276,7 +276,7 @@ def quick_settings_page():
             run(["nmcli", "radio", "wifi", "off" if state == "enabled" else "on"])
         elif action == "bluetooth":
             _, state, _ = run(["bluetoothctl", "show"])
-            powered = bool(re.search(r"Powered:\\s*yes", state, re.I))
+            powered = bool(re.search(r"Powered:\s*yes", state, re.I))
             run(["bluetoothctl", "power", "off" if powered else "on"])
         elif action == "mute":
             if has("wpctl"):
@@ -295,7 +295,7 @@ def quick_settings_page():
 def main():
     if len(sys.argv) > 1:
         pages = {"network": network_page, "bluetooth": bluetooth_page,
-                 "audio": audio_page, "display": display_page}
+                 "audio": audio_page, "display": display_page, "quick": quick_settings_page}
         page = pages.get(sys.argv[1])
         if page:
             page()
