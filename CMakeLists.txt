@@ -53,7 +53,6 @@ if (UNIX)
     execute_process(
       COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,sys; [compile(pathlib.Path(p).read_text(encoding='utf-8'), p, 'exec') for p in sys.argv[1:]]"
         "${PROJECT_SOURCE_DIR}/scripts/manage-websites.sh"
-    "${PROJECT_SOURCE_DIR}/scripts/set-weather-location.sh"
         "${PROJECT_SOURCE_DIR}/remote/remote_server.py"
       RESULT_VARIABLE PYTHON_SYNTAX_RESULT
       ERROR_VARIABLE PYTHON_SYNTAX_ERROR
@@ -258,6 +257,7 @@ if (UNIX)
   install(PROGRAMS
     "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
     "${PROJECT_SOURCE_DIR}/scripts/manage-websites.sh"
+    "${PROJECT_SOURCE_DIR}/scripts/set-weather-location.sh"
     "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
     "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
     DESTINATION "${CMAKE_INSTALL_PREFIX}/share/${EXECUTABLE_TITLE}/scripts"
