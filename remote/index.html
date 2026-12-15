@@ -27,15 +27,15 @@ main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--saf
 .pad-inner strong{display:block;color:var(--on);font-size:16px;letter-spacing:-.2px}
 .pad-inner small{display:block;margin-top:7px;line-height:1.55;font-size:11px}
 .pad-hint{position:absolute;bottom:13px;left:0;right:0;text-align:center;color:#8792a2;font-size:10px;pointer-events:none}
-.directions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:10px;place-content:center;place-items:center;max-width:min(100%,360px);width:100%;aspect-ratio:1;margin:auto;min-height:0;padding:clamp(16px,5vw,28px);border-radius:32px;background:radial-gradient(ellipse at 50% 35%,#303b4b 0%,#202733 62%,#171c25 100%);border:1px solid #ffffff1b;box-shadow:inset 0 1px #ffffff12,0 16px 38px #0003}
-.directions[hidden]{display:none}
+.directions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:10px;place-content:center;place-items:center;max-width:min(100%,360px);width:min(100%,360px);height:min(100%,360px);aspect-ratio:1;margin:auto;min-height:0;padding:clamp(16px,5vw,28px);border-radius:32px;background:radial-gradient(ellipse at 50% 35%,#303b4b 0%,#202733 62%,#171c25 100%);border:1px solid #ffffff1b;box-shadow:inset 0 1px #ffffff12,0 16px 38px #0003}
+.touchpad[hidden],.directions[hidden]{display:none!important}
 .nav{width:100%;height:100%;min-width:0;min-height:0;max-width:82px;max-height:82px;border:1px solid #ffffff20;border-radius:23px;background:linear-gradient(160deg,#465365 0%,#303b4b 48%,#222b38 100%);color:#f7f9fc;font-size:30px;font-weight:650;touch-action:manipulation;box-shadow:inset 0 2px 1px #ffffff20,inset 0 -3px 5px #0004,0 5px 10px #0004;display:grid;place-items:center}
 .nav:active{background:linear-gradient(160deg,#5b6d84,#35465c);transform:scale(.94);box-shadow:inset 0 2px 5px #0005,0 2px 5px #0004}
 .nav.center{width:78%;height:78%;max-width:68px;max-height:68px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 25%,#4da6ff 0%,#0878ed 58%,#0758b5 100%);border:2px solid #ffffff65;color:#fff;font-size:15px;font-weight:800;letter-spacing:.5px;box-shadow:inset 0 2px 3px #ffffff45,inset 0 -4px 7px #003d8c88,0 5px 12px #0005}
 .nav.spacer{visibility:hidden;pointer-events:none;box-shadow:none;border:0;background:transparent}
 .media-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .media-controls .action{background:linear-gradient(180deg,#26374b,#1a2534);font-size:18px}
-.keyboard{display:grid;grid-template-columns:1fr;gap:10px}
+.keyboard{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-height:52px;width:100%;min-width:0}.keyboard .action{width:100%;min-width:0;min-height:52px;flex:none}
 .keyboard .action{background:#172b42;border-color:#0a84ff55;font-size:14px}
 .keyboard .enter{background:var(--blue);border-color:transparent;color:white;font-size:18px}
 #pair,#composer{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:24px;z-index:10}
@@ -94,14 +94,14 @@ async function api(action,data={}){if(!pin){$("pair").style.display="grid";throw
  const response=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin,action,...data})});
  const result=await response.json();if(!response.ok){if(response.status===401){pin="";sessionStorage.removeItem("flexPin");$("pair").style.display="grid"}throw Error(result.error||"Ошибка пульта")}return result}
 async function connect(){pin=$("pin").value.trim();if(!/^\d{6}$/.test(pin)){toast("Нужен шестизначный PIN");return}
- try{const state=await api("state");screen=state;launcherActive=!!state.launcher_active;sessionStorage.setItem("flexPin",pin);$("pair").style.display="none";$("status").textContent="● Подключено";$("status").style.color="#9ce6b2";applyMode()}
+ try{const state=await api("state");screen=state;launcherActive=!!state.launcher_active||/flex launcher/i.test(state.active_window||"");sessionStorage.setItem("flexPin",pin);$("pair").style.display="none";$("status").textContent="● Подключено";$("status").style.color="#9ce6b2";applyMode()}
  catch(e){toast(e.message)}}
 $("pairBtn").onclick=connect;$("pin").addEventListener("keydown",e=>{if(e.key==="Enter")connect()});
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{try{await api(b.dataset.action,{value:b.dataset.value,key:b.dataset.key})}catch(e){toast(e.message)}}));
 function applyMode(){const dpad=controlMode==="dpad";$("pad").hidden=dpad;$("dpad").hidden=!dpad;$("modeToggle").innerHTML=dpad?"⌖ <span>Тачпад</span>":"✥ <span>D-pad</span>";$("modeToggle").setAttribute("aria-label",dpad?"Переключить на тачпад":"Переключить на D-pad")}
 $("modeToggle").onclick=()=>{controlMode=controlMode==="dpad"?"touchpad":"dpad";localStorage.setItem("flexControlMode",controlMode);applyMode()};
 applyMode();
-setInterval(async()=>{if(!pin)return;try{const s=await api("state");launcherActive=!!s.launcher_active}catch(e){}},500);
+setInterval(async()=>{if(!pin)return;try{const s=await api("state");launcherActive=!!s.launcher_active||/flex launcher/i.test(s.active_window||"")}catch(e){}},500);
 function showComposer(){$("composer").style.display="grid";$("textInput").value="";setTimeout(()=>$("textInput").focus(),80)}
 $("openText").onclick=showComposer;
 $("sendText").onclick=async()=>{try{await api("text",{text:$("textInput").value});$("composer").style.display="none";toast("Текст отправлен")}catch(e){toast(e.message)}};
