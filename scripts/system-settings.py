@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Lightweight Zenity-based system settings for Flex TV on Debian/X11.
+
+Uses existing system services only. No daemon, no config secrets, and no
+automatic package/service installation. Missing tools are reported in-dialog.
+"""
+from __future__ import annotations
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+TITLE = "Flex TV Settings"
+ENV = dict(os.environ, LC_ALL="C")
+
+def run(args, timeout=15, input_text=None):
+    try:
+        p = subprocess.run(args, text=True, input=input_text, capture_output=True,
+                           timeout=timeout, env=ENV, check=False)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, "", str(e)
+
+def has(name):
+    return shutil.which(name) is not None
+
+def info(message, error=False):
+    if has("zenity"):
+        run(["zenity", "--error" if error else "--info", "--title", TITLE,
+             "--width=520", "--text", message], timeout=60)
+    else:
+        print(message, file=sys.stderr if error else sys.stdout)
+
+def choose(title, rows):
+    """rows: iterable (display, value); returns value or None."""
+    if not has("zenity"):
+        info("Для графических системных настроек требуется zenity.", True)
+        return None
+    if not rows:
+        info("Подходящие устройства или варианты не найдены.")
+        return None
+    args = ["zenity", "--list", "--title", title, "--width=760", "--height=520",
+            "--column=Option", "--column=Value", "--hide-column=2", "--print-column=2"]
+    for display, value in rows:
+        args += [display, value]
+    rc, out, _ = run(args, timeout=120)
+    return out if rc == 0 and out else None
+
+def confirm(message):
+    if not has("zenity"):
+        return False
+    rc, _, _ = run(["zenity", "--question", "--title", TITLE, "--width=480",
+                    "--text", message], timeout=60)
+    return rc == 0
+
+def entry(title, prompt, hidden=False):
+    if not has("zenity"):
+        return None
+    args = ["zenity", "--entry", "--title", title, "--width=520", "--text", prompt]
+    if hidden:
+        args.append("--hide-text")
+    rc, out, _ = run(args, timeout=120)
+    return out if rc == 0 else None
+
+def require(*tools):
+    missing = [x for x in tools if not has(x)]
+    if missing:
+        info("Не найдены системные утилиты: " + ", ".join(missing) +
+             "\nУстанови их штатным менеджером пакетов Debian, затем повтори.", True)
+        return False
+    return True
+
+def network_page():
+    if not require("nmcli"):
+        return
+    while True:
+        rc, state, _ = run(["nmcli", "-t", "-f", "WIFI", "radio"])
+        rc2, ip, _ = run(["nmcli", "-g", "IP4.ADDRESS", "device", "show"])
+        rc3, con, _ = run(["nmcli", "-t", "-f", "NAME,TYPE,DEVICE", "connection", "show", "--active"])
+        rows = [("Wi-Fi: " + (state or "unknown"), "toggle"),
+                ("Scan and connect to Wi-Fi", "scan"),
+                ("Active connections: " + (con.replace("\n", " | ") or "none"), "active"),
+                ("IP addresses: " + (ip.replace("\n", ", ") or "none"), "ip"),
+                ("Back", "back")]
+        action = choose("Network", rows)
+        if action in (None, "back"):
+            return
+        if action == "toggle":
+            run(["nmcli", "radio", "wifi", "off" if state == "enabled" else "on"])
+        elif action == "scan":
+            run(["nmcli", "device", "wifi", "rescan"], timeout=25)
+            _, listing, _ = run(["nmcli", "-t", "--escape", "yes", "-f",
+                                 "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"], timeout=25)
+            opts = []
+            for line in listing.splitlines():
+                parts = line.split(":")
+                if len(parts) < 4:
+                    continue
+                active, ssid, signal, security = parts[:4]
+                if not ssid:
+                    continue
+                opts.append((f"{'* ' if active == '*' else ''}{ssid} · {signal}% · {security}", ssid))
+            ssid = choose("Choose Wi-Fi network", opts)
+            if ssid:
+                password = entry("Wi-Fi password", "Password for " + ssid, True)
+                if password is not None:
+                    # Password is passed directly to nmcli, never logged or persisted by this helper.
+                    run(["nmcli", "--wait", "25", "device", "wifi", "connect", ssid,
+                         "password", password], timeout=35)
+                    password = ""
+        elif action == "active":
+            info(con or "No active connection.")
+        elif action == "ip":
+            info(ip or "No IPv4 address.")
+
+def bluetooth_page():
+    if not require("bluetoothctl"):
+        return
+    while True:
+        _, power, _ = run(["bluetoothctl", "show"])
+        powered = bool(re.search(r"Powered:\s*yes", power, re.I))
+        _, paired, _ = run(["bluetoothctl", "devices", "Paired"])
+        rows = [("Bluetooth: " + ("On" if powered else "Off"), "toggle"),
+                ("Scan for devices (10 seconds)", "scan")]
+        for line in paired.splitlines():
+            m = re.match(r"Device\s+([0-9A-F:]+)\s+(.+)", line)
+            if m:
+                rows.append((m.group(2) + " · " + m.group(1), m.group(1)))
+        rows.append(("Back", "back"))
+        action = choose("Bluetooth", rows)
+        if action in (None, "back"):
+            return
+        if action == "toggle":
+            run(["bluetoothctl", "power", "off" if powered else "on"])
+        elif action == "scan":
+            run(["bluetoothctl", "--timeout", "10", "scan", "on"], timeout=15)
+        else:
+            _, details, _ = run(["bluetoothctl", "info", action])
+            connected = bool(re.search(r"Connected:\s*yes", details, re.I))
+            opts = [("Disconnect" if connected else "Connect", "disconnect" if connected else "connect"),
+                    ("Forget device", "remove"), ("Back", "back")]
+            op = choose("Bluetooth device", opts)
+            if op in ("connect", "disconnect") and confirm("Apply Bluetooth device change?"):
+                run(["bluetoothctl", op, action], timeout=25)
+            elif op == "remove" and confirm("Forget this paired device?"):
+                run(["bluetoothctl", "remove", action])
+
+def audio_devices(kind):
+    # PipeWire's wpctl status is the primary backend. pactl is a fallback.
+    if has("wpctl"):
+        _, output, _ = run(["wpctl", "status", "-n"])
+        section = "Sinks" if kind == "output" else "Sources"
+        in_section = False
+        found = []
+        for line in output.splitlines():
+            if re.search(r"\b" + section + r":", line):
+                in_section = True
+                continue
+            if in_section and re.search(r"\b(Sinks|Sources|Filters|Streams):", line):
+                break
+            if in_section:
+                m = re.search(r"(\d+)\.\s+(.+?)(?:\s+\[.*)?$", line.strip())
+                if m and not m.group(2).startswith("──"):
+                    found.append((m.group(2).strip(), m.group(1)))
+        if found:
+            return found, "wpctl"
+    if has("pactl"):
+        field = "sinks" if kind == "output" else "sources"
+        rc, out, _ = run(["pactl", "-f", "json", "list", field])
+        if rc == 0:
+            try:
+                data = json.loads(out)
+                return [(d.get("description", d.get("name", "Audio device")), d["name"])
+                        for d in data if d.get("name") and
+                        not d["name"].endswith(".monitor")], "pactl"
+            except (ValueError, KeyError, TypeError):
+                pass
+    return [], None
+
+def audio_page():
+    while True:
+        rows = [("Select audio output", "output"), ("Select microphone input", "input")]
+        if has("wpctl"):
+            _, vol, _ = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+            rows.append(("Output volume: " + (vol or "unknown"), "volume"))
+            rows.append(("Toggle output mute", "mute"))
+        elif has("pactl"):
+            _, vol, _ = run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
+            rows.append(("Output volume: " + (vol or "unknown"), "volume"))
+            rows.append(("Toggle output mute", "mute"))
+        rows.append(("Back", "back"))
+        action = choose("Audio", rows)
+        if action in (None, "back"):
+            return
+        if action in ("output", "input"):
+            devices, backend = audio_devices(action)
+            if not devices:
+                info("Аудиоустройства не обнаружены. Проверь PipeWire/WirePlumber или PulseAudio.")
+                continue
+            selected = choose("Audio " + action, devices)
+            if selected and confirm("Сделать выбранное устройство системным " +
+                                    ("выходом?" if action == "output" else "входом?")):
+                if backend == "wpctl":
+                    run(["wpctl", "set-default", selected])
+                else:
+                    run(["pactl", "set-default-" + ("sink" if action == "output" else "source"), selected])
+        elif action == "volume":
+            value = entry("Output volume", "Enter volume from 0 to 100:")
+            if value and value.isdigit() and int(value) <= 100:
+                if has("wpctl"):
+                    run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", value + "%"])
+                else:
+                    run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", value + "%"])
+        elif action == "mute":
+            if has("wpctl"):
+                run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+            else:
+                run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"])
+
+def display_page():
+    if not require("xrandr"):
+        return
+    while True:
+        _, out, _ = run(["xrandr", "--query"])
+        rows = []
+        current = None
+        for line in out.splitlines():
+            m = re.match(r"^(\S+)\s+connected(?:\s+primary)?(?:\s+(\d+x\d+\+\d+\+\d+))?", line)
+            if m:
+                current = m.group(1)
+                rows.append((f"{current} · current {m.group(2) or 'connected'}", "output:" + current))
+            elif current and line.startswith("   "):
+                mode = re.match(r"\s+(\d+x\d+)\s+(.+)", line)
+                if mode:
+                    rows.append((f"{current} · {mode.group(1)}", "mode:" + current + ":" + mode.group(1)))
+        rows.append(("Back", "back"))
+        action = choose("Display", rows)
+        if action in (None, "back"):
+            return
+        if action.startswith("mode:"):
+            _, output, mode = action.split(":", 2)
+            if confirm(f"Switch {output} to {mode}? If the image disappears, wait for the desktop to recover or revert from another session."):
+                run(["xrandr", "--output", output, "--mode", mode])
+
+def main():
+    if len(sys.argv) > 1:
+        pages = {"network": network_page, "bluetooth": bluetooth_page,
+                 "audio": audio_page, "display": display_page}
+        page = pages.get(sys.argv[1])
+        if page:
+            page()
+            return
+    while True:
+        action = choose(TITLE, [("Wi-Fi & Network", "network"),
+                                ("Bluetooth", "bluetooth"),
+                                ("Audio · Input & Output", "audio"),
+                                ("Display", "display"),
+                                ("Close", "back")])
+        if action in (None, "back"):
+            return
+        {"network": network_page, "bluetooth": bluetooth_page,
+         "audio": audio_page, "display": display_page}[action]()
+
+if __name__ == "__main__":
+    main()
