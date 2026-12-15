@@ -1184,12 +1184,21 @@ static void render_buttons(Menu *menu)
 {
     Entry *entry;
     int h;
+    TextInfo menu_title_info = title_info;
+    bool tv_shelf = menu == default_menu ||
+        (menu->name != NULL &&
+         (strcmp(menu->name, "Apps") == 0 || strcmp(menu->name, "Settings") == 0 ||
+          strcmp(menu->name, "System") == 0));
+    /* Long labels must not silently become smaller than their neighbours. */
+    if (tv_shelf)
+        menu_title_info.oversize_mode = OVERSIZE_TRUNCATE;
+
     for (entry = menu->first_entry; entry != NULL; entry = entry->next) {
         entry->icon = load_texture_from_file(entry->icon_path);
         entry->icon_selected = (entry->icon_selected_path != NULL) ? load_texture_from_file(entry->icon_selected_path) : NULL;
         if (config.titles_enabled) {
-            entry->title_texture = render_text_texture(entry->title, &title_info, &entry->text_rect, &h);
-            if (config.title_oversize_mode == OVERSIZE_SHRINK && h != geo.font_height)
+            entry->title_texture = render_text_texture(entry->title, &menu_title_info, &entry->text_rect, &h);
+            if (menu_title_info.oversize_mode == OVERSIZE_SHRINK && h != geo.font_height)
                 entry->title_offset = (geo.font_height - h) / 2;
         }
     }
