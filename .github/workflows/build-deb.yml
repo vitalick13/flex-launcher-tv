@@ -39,8 +39,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: tv-v2.2.1
-          name: Flex Launcher TV v2.2.1
+          tag_name: tv-v2.2.2
+          name: Flex Launcher TV v2.2.2
           body: |
             Debian 12/13 x86-64 build of the Flex Launcher TV edition.
             Includes the Kafka-inspired burgundy/purple theme, lower rounded app rail,
