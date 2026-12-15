@@ -92,6 +92,15 @@ if (UNIX)
   endif ()
 
   execute_process(
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/set-weather-location.sh"
+    RESULT_VARIABLE WEATHER_WRAPPER_SYNTAX_RESULT
+    ERROR_VARIABLE WEATHER_WRAPPER_SYNTAX_ERROR
+  )
+  if (NOT WEATHER_WRAPPER_SYNTAX_RESULT EQUAL 0)
+    message(FATAL_ERROR "Weather wrapper syntax check failed: ${WEATHER_WRAPPER_SYNTAX_ERROR}")
+  endif ()
+
+  execute_process(
     COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
     RESULT_VARIABLE REMOTE_WRAPPER_SYNTAX_RESULT
     ERROR_VARIABLE REMOTE_WRAPPER_SYNTAX_ERROR
