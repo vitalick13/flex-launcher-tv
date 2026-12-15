@@ -106,7 +106,7 @@ document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click"
 function applyMode(){const dpad=controlMode==="dpad";$("pad").hidden=dpad;$("dpad").hidden=!dpad;$("modeToggle").innerHTML=dpad?"⌖ <span>Тачпад</span>":"✥ <span>D-pad</span>";$("modeToggle").setAttribute("aria-label",dpad?"Переключить на тачпад":"Переключить на D-pad")}
 $("modeToggle").onclick=()=>{controlMode=controlMode==="dpad"?"touchpad":"dpad";localStorage.setItem("flexControlMode",controlMode);applyMode()};
 applyMode();
-setInterval(async()=>{if(!pin)return;try{const s=await api("state");launcherActive=!!s.launcher_active}catch(e){}},1800);
+setInterval(async()=>{if(!pin)return;try{const s=await api("state");launcherActive=!!s.launcher_active}catch(e){}},500);
 function showComposer(){$("composer").style.display="grid";$("textInput").value="";setTimeout(()=>$("textInput").focus(),80)}
 $("openText").onclick=showComposer;
 $("sendText").onclick=async()=>{try{await api("text",{text:$("textInput").value});$("composer").style.display="none";toast("Текст отправлен")}catch(e){toast(e.message)}};
