@@ -23,7 +23,7 @@ esac
 
 # Keep INI and shell command syntax safe.
 case "$NAME$URL" in
-    *';'*|*'['*|*']'*|*'"'*|*'\\'*|*'
+    *';'*|*'|'*|*'['*|*']'*|*'"'*|*'\\'*|*'
 '*) zenity --error --text="Please remove quotes, semicolons and brackets." 2>/dev/null || true; exit 1 ;;
 esac
 
