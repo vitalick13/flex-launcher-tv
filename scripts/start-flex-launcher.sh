@@ -411,7 +411,7 @@ if main and system:
     ]
     for label, icon, command in settings_actions:
         if not any(command in line for line in settings_entries):
-            settings_entries.append(f"{label};{icon};{command}")
+            settings_entries.append(f"Entry{len(settings_entries)+1}={label};{icon};{command}")
     write_entries("Settings", settings_entries)
 
     # The System submenu remains limited to power actions; Settings is
