@@ -169,7 +169,7 @@ def main():
                 kept.append(line)
         else:
             kept = [line for line in lines[main_start + 1:main_end]
-                    if not re.match(rf"^\s*Entry{re.escape(selected)}\s*=", line)]
+                    if not re.match(rf"^\s*Entry{re.escape(selected_id)}\s*=", line)]
         lines = lines[:main_start + 1] + kept + lines[main_end:]
         bounds = section_bounds(lines, "Main")
         if bounds is None:
