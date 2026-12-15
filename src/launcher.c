@@ -1402,19 +1402,47 @@ static void draw_screen()
         if (config.scroll_indicators && current_menu->page > 0)
             SDL_RenderCopyEx(renderer, scroll->texture, NULL, &scroll->rect_left, 0, NULL, SDL_FLIP_HORIZONTAL);
 
-        /* Dashboard-only status layer. The catalogue is intentionally clean:
-           no weather, clock, date or remote PIN over app tiles. */
+        /* Dashboard status header: one deliberate information surface above
+           the favourites shelf, with clock, date, weather and remote PIN aligned. */
         if (is_dashboard_menu()) {
-#ifdef __unix__
-            if (weather_texture != NULL)
-                SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
-            if (remote_pin_texture != NULL)
-                SDL_RenderCopy(renderer, remote_pin_texture, NULL, &remote_pin_rect);
-#endif
-            if (config.clock_enabled) {
-                SDL_RenderCopy(renderer, clk->time_texture, NULL, &clk->time_rect);
+            SDL_Rect header = {
+                geo.screen_width * 5 / 100,
+                geo.screen_height * 5 / 100,
+                geo.screen_width * 90 / 100,
+                geo.screen_height * 30 / 100
+            };
+            draw_material_card(header);
+
+            if (config.clock_enabled && clk != NULL) {
+                SDL_Rect time_rect = clk->time_rect;
+                SDL_Rect date_rect = clk->date_rect;
+                time_rect.x = header.x + 30;
+                time_rect.y = header.y + 16;
+                date_rect.x = header.x + 32;
+                date_rect.y = time_rect.y + time_rect.h + 4;
+                SDL_RenderCopy(renderer, clk->time_texture, NULL, &time_rect);
                 if (config.clock_show_date)
-                    SDL_RenderCopy(renderer, clk->date_texture, NULL, &clk->date_rect);
+                    SDL_RenderCopy(renderer, clk->date_texture, NULL, &date_rect);
+            }
+#ifdef __unix__
+            int status_x = header.x + 32;
+            int status_y = header.y + header.h - 34;
+            if (weather_texture != NULL) {
+                SDL_Rect status_rect = { status_x, status_y - weather_rect.h / 2,
+                                         weather_rect.w, weather_rect.h };
+                SDL_RenderCopy(renderer, weather_texture, NULL, &status_rect);
+                status_x += weather_rect.w + 36;
+            }
+            if (remote_pin_texture != NULL) {
+                SDL_Rect pin_rect = { status_x, status_y - remote_pin_rect.h / 2,
+                                      remote_pin_rect.w, remote_pin_rect.h };
+                SDL_RenderCopy(renderer, remote_pin_texture, NULL, &pin_rect);
+            }
+#endif
+            if (brand_texture != NULL) {
+                SDL_Rect brand = { header.x + header.w - brand_rect.w - 30,
+                                   header.y + 24, brand_rect.w, brand_rect.h };
+                SDL_RenderCopy(renderer, brand_texture, NULL, &brand);
             }
         }
 
@@ -1436,13 +1464,29 @@ static void draw_screen()
         if (is_dashboard_menu() && brand_texture != NULL)
             SDL_RenderCopy(renderer, brand_texture, NULL, &brand_rect);
 
-        // Draw highlight
-        if (config.highlight)
-            SDL_RenderCopy(renderer,
-                highlight->texture,
-                NULL,
-                &highlight->rect
-            );
+        // Shelf focus uses a restrained warm outline instead of the legacy blue glow.
+        if (config.highlight) {
+            if (is_shelf_menu()) {
+                SDL_Rect focus = {
+                    current_entry->icon_rect.x - 10,
+                    current_entry->icon_rect.y - 10,
+                    current_entry->icon_rect.w + 20,
+                    current_entry->icon_rect.h +
+                        (config.titles_enabled ? current_entry->text_rect.h : 0) +
+                        config.title_padding + 20
+                };
+                SDL_SetRenderDrawColor(renderer, 224, 211, 255, 235);
+                const int radius = 20;
+                for (int inset = 0; inset < 3; inset++) {
+                    SDL_Rect outline = { focus.x + inset, focus.y + inset,
+                                         focus.w - inset * 2, focus.h - inset * 2 };
+                    SDL_RenderDrawRect(renderer, &outline);
+                }
+                UNUSED(radius);
+            } else {
+                SDL_RenderCopy(renderer, highlight->texture, NULL, &highlight->rect);
+            }
+        }
 
         // Draw buttons
         Entry *entry = current_menu->root_entry;
