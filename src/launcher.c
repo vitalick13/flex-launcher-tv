@@ -889,7 +889,7 @@ static int weather_fetch_thread(void *data)
 {
     UNUSED(data);
     char output[256] = {0};
-    FILE *pipe = popen("curl -fsS --max-time 8 'https://wttr.in/?format=%l|%t|%C' 2>/dev/null", "r");
+    FILE *pipe = popen("curl -fsS --max-time 8 'https://wttr.in/Samara?format=%l|%t|%C' 2>/dev/null", "r");
     if (pipe != NULL) {
         if (fgets(output, sizeof(output), pipe) != NULL)
             output[strcspn(output, "\r\n")] = '\0';
