@@ -974,6 +974,14 @@ static void render_buttons(Menu *menu)
 // A function to move the selection left when clicked by user
 static void move_left()
 {
+    if (current_menu == default_menu ||
+        (current_menu != NULL && strcmp(current_menu->name, "Settings") == 0)) {
+        unsigned int index = current_menu->page * config.max_buttons +
+                             current_menu->highlight_position;
+        if (index % 4 == 0)
+            return;
+    }
+
     // If we are not in leftmost position, move highlight left
     if (current_menu->highlight_position > 0) {
         if (config.highlight)
@@ -1016,6 +1024,14 @@ static void move_left()
 // A function to move the selection right when clicked by the user
 static void move_right()
 {
+    if (current_menu == default_menu ||
+        (current_menu != NULL && strcmp(current_menu->name, "Settings") == 0)) {
+        unsigned int index = current_menu->page * config.max_buttons +
+                             current_menu->highlight_position;
+        if (index % 4 == 3 || index + 1 >= current_menu->num_entries)
+            return;
+    }
+
     // If we are not in the rightmost position, move highlight right
     if ((int) current_menu->highlight_position < (geo.num_buttons - 1)) {
         if (config.highlight)
