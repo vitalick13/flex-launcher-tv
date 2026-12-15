@@ -1124,24 +1124,24 @@ static void calculate_button_geometry(Entry *entry, int buttons)
         const bool dashboard = is_dashboard_menu();
         const int columns = dashboard ? 5 : 4;
         const int side_margin = geo.screen_width * 5 / 100;
-        const int gap = dashboard ? 38 : 36;
-        /* Fit the full three-row catalogue on 720p as well as 1080p displays. */
+        const int gap = dashboard ? 30 : 24;
+        /* At 1280x720 this yields ~278px-wide catalogue tiles in a 4x3 grid. */
         const int tile_height = dashboard ? MIN(132, geo.screen_height / 6)
-                                          : MIN(116, geo.screen_height / 7);
+                                          : MIN(126, geo.screen_height / 5);
         const int max_tile_width = (geo.screen_width - 2 * side_margin - (columns - 1) * gap) / columns;
-        const int tile_width = dashboard ? MIN(210, max_tile_width)
-                                          : MIN(tile_height * 165 / 100, max_tile_width);
+        const int tile_width = dashboard ? MIN(210, max_tile_width) : max_tile_width;
         const int label_height = config.titles_enabled ? geo.font_height : 0;
-        const int row_pitch = tile_height + label_height + config.title_padding + 40;
+        const int row_pitch = tile_height + label_height + config.title_padding + 24;
         geo.x_margin = (geo.screen_width - (columns * tile_width + (columns - 1) * gap)) / 2;
         geo.x_advance = tile_width + gap;
         if (dashboard) {
-            geo.y_margin = geo.screen_height * 52 / 100;
+            /* Lower the favourites shelf to balance the large status header. */
+            geo.y_margin = geo.screen_height * 58 / 100;
         } else {
             const int content_height = row_pitch * 2 + tile_height + label_height +
                                        config.title_padding + 16;
-            const int centered_y = (geo.screen_height - content_height) / 2 - 32;
-            geo.y_margin = centered_y > 64 ? centered_y : 64;
+            const int centered_y = (geo.screen_height - content_height) / 2;
+            geo.y_margin = centered_y > 48 ? centered_y : 48;
         }
         if (config.highlight) {
             highlight->rect.w = tile_width + 2 * config.highlight_hpadding;
@@ -1431,32 +1431,38 @@ static void draw_screen()
                 geo.screen_width * 5 / 100,
                 geo.screen_height * 5 / 100,
                 geo.screen_width * 90 / 100,
-                geo.screen_height * 30 / 100
+                geo.screen_height * 34 / 100
             };
             draw_material_card(header);
 
             if (config.clock_enabled && clk != NULL) {
                 SDL_Rect time_rect = clk->time_rect;
                 SDL_Rect date_rect = clk->date_rect;
+                /* Scale the clock typography to keep the date compact and crisp. */
+                time_rect.w = time_rect.w * 82 / 100;
+                time_rect.h = time_rect.h * 82 / 100;
                 time_rect.x = header.x + 30;
-                time_rect.y = header.y + 16;
-                date_rect.x = header.x + 32;
-                date_rect.y = time_rect.y + time_rect.h + 4;
+                time_rect.y = header.y + 18;
+                date_rect.w = date_rect.w * 58 / 100;
+                date_rect.h = date_rect.h * 58 / 100;
+                date_rect.x = header.x + 34;
+                date_rect.y = time_rect.y + time_rect.h + 2;
                 SDL_RenderCopy(renderer, clk->time_texture, NULL, &time_rect);
                 if (config.clock_show_date)
                     SDL_RenderCopy(renderer, clk->date_texture, NULL, &date_rect);
             }
 #ifdef __unix__
-            int status_x = header.x + 32;
-            int status_y = header.y + header.h - 34;
+            /* Weather and PIN occupy a dedicated right-hand column, never
+               sharing the date's baseline or clipping into the clock. */
+            const int status_x = header.x + header.w * 58 / 100;
+            const int status_top = header.y + header.h / 2;
             if (weather_texture != NULL) {
-                SDL_Rect status_rect = { status_x, status_y - weather_rect.h / 2,
+                SDL_Rect status_rect = { status_x, status_top,
                                          weather_rect.w, weather_rect.h };
                 SDL_RenderCopy(renderer, weather_texture, NULL, &status_rect);
-                status_x += weather_rect.w + 36;
             }
             if (remote_pin_texture != NULL) {
-                SDL_Rect pin_rect = { status_x, status_y - remote_pin_rect.h / 2,
+                SDL_Rect pin_rect = { status_x, status_top + remote_pin_rect.h + 16,
                                       remote_pin_rect.w, remote_pin_rect.h };
                 SDL_RenderCopy(renderer, remote_pin_texture, NULL, &pin_rect);
             }
@@ -1482,23 +1488,19 @@ static void draw_screen()
             card_entry = card_entry->next;
         }
 
-        // Keep branding on the Dashboard; Apps gets a clean canvas.
-        if (is_dashboard_menu() && brand_texture != NULL)
-            SDL_RenderCopy(renderer, brand_texture, NULL, &brand_rect);
-
         // Shelf focus uses a restrained warm outline instead of the legacy blue glow.
         if (config.highlight) {
             if (is_shelf_menu()) {
                 SDL_Rect focus = {
-                    current_entry->icon_rect.x - 10,
-                    current_entry->icon_rect.y - 10,
-                    current_entry->icon_rect.w + 20,
+                    current_entry->icon_rect.x - 8,
+                    current_entry->icon_rect.y - 8,
+                    current_entry->icon_rect.w + 16,
                     current_entry->icon_rect.h +
                         (config.titles_enabled ? current_entry->text_rect.h : 0) +
-                        config.title_padding + 20
+                        config.title_padding + 16
                 };
                 SDL_SetRenderDrawColor(renderer, 224, 211, 255, 235);
-                for (int inset = 0; inset < 3; inset++) {
+                for (int inset = 0; inset < 2; inset++) {
                     SDL_Rect outline = { focus.x + inset, focus.y + inset,
                                          focus.w - inset * 2, focus.h - inset * 2 };
                     SDL_RenderDrawRect(renderer, &outline);
