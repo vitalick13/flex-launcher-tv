@@ -1076,9 +1076,11 @@ static void move_right()
         current_menu->root_entry = current_entry;
         current_menu->highlight_position = 0;
         current_menu->page = 0;
-        if (config.highlight)
-            highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
         calculate_button_geometry(current_menu->root_entry, (int) MIN(current_menu->num_entries, config.max_buttons));
+        if (config.highlight) {
+            highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
+            highlight->rect.y = current_entry->icon_rect.y - config.highlight_vpadding;
+        }
     }
 }
 
