@@ -63,15 +63,23 @@ if (UNIX)
   endif ()
 
   execute_process(
-    COMMAND sh -n
-      "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
-      "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
-    RESULT_VARIABLE SHELL_SYNTAX_RESULT
-    ERROR_VARIABLE SHELL_SYNTAX_ERROR
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
+    RESULT_VARIABLE START_WRAPPER_SYNTAX_RESULT
+    ERROR_VARIABLE START_WRAPPER_SYNTAX_ERROR
   )
-  if (NOT SHELL_SYNTAX_RESULT EQUAL 0)
-    message(FATAL_ERROR "Shell helper syntax check failed: ${SHELL_SYNTAX_ERROR}")
+  if (NOT START_WRAPPER_SYNTAX_RESULT EQUAL 0)
+    message(FATAL_ERROR "Launcher wrapper syntax check failed: ${START_WRAPPER_SYNTAX_ERROR}")
   endif ()
+
+  execute_process(
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
+    RESULT_VARIABLE REMOTE_WRAPPER_SYNTAX_RESULT
+    ERROR_VARIABLE REMOTE_WRAPPER_SYNTAX_ERROR
+  )
+  if (NOT REMOTE_WRAPPER_SYNTAX_RESULT EQUAL 0)
+    message(FATAL_ERROR "Remote wrapper syntax check failed: ${REMOTE_WRAPPER_SYNTAX_ERROR}")
+  endif ()
+endif ()
 endif ()
 
 # Find dependencies - Windows
