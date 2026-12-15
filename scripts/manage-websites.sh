@@ -139,7 +139,7 @@ def main():
     else:
         result = subprocess.run(
             ["zenity", "--question", "--title=Удалить сайт",
-             f'--text=Удалить только эту карточку?\\n\\n{item["title"]}\\n{item["url"]}'],
+             f'--text=Удалить только эту карточку?\n\n{item["title"]}\n{item["url"]}'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
         if result.returncode != 0:
