@@ -113,7 +113,7 @@ def main():
     selected = dialog(["--list", "--title=Выбрать сайт",
                        "--text=Каждая карточка имеет собственный ID — дубликаты не мешают удалению.",
                        "--column=ID", "--column=Название", "--column=Адрес",
-                       "--hide-column=1", "--print-column=1", "--separator=\t",
+                       "--hide-column=1", "--print-column=1", "--separator=|",
                        "--width=1000", "--height=560"], rows)
     if not selected:
         return
