@@ -143,8 +143,14 @@ def main():
             dialog(["--error", "--text=Убери из названия и адреса ; | [ ] кавычки и переносы строк."])
             return
         updated_command = URL_RE.sub(url, item["command"], count=1)
+        resolved = subprocess.run(
+            ["python3", "/usr/share/flex-launcher/scripts/website-icons.py",
+             "resolve", url, name.strip()], text=True, capture_output=True, check=False
+        )
+        resolved_icon = resolved.stdout.strip()
+        icon = resolved_icon if resolved.returncode == 0 and os.path.isfile(resolved_icon) else item["icon"]
         lines[item["line"]] = (
-            f'Entry{item["id"]}={name.strip()};{item["icon"]};{updated_command}\n'
+            f'Entry{item["id"]}={name.strip()};{icon};{updated_command}\n'
         )
     else:
         bulk = action == "Удалить все дубликаты сайта"

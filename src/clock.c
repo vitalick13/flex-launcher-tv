@@ -251,6 +251,15 @@ void init_clock(Clock *clk)
     clk->render_date = false;
 }
 
+// Reposition the existing clock textures after an SDL window resize.
+void resize_clock(Clock *clk)
+{
+    if (clk == NULL || clk->text_info.font == NULL)
+        return;
+    calculate_clock_geometry(clk);
+    calculate_clock_positioning(clk);
+}
+
 // A function to render the time to image
 void render_clock(Clock *clk)
 {

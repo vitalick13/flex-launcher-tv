@@ -22,6 +22,7 @@
 static void init_sdl(void);
 static void init_sdl_image(void);
 static void create_window(void);
+static void refresh_window_geometry(void);
 static void create_vignette(void);
 static void create_brand_label(void);
 static void draw_material_card(SDL_Rect rect);
@@ -49,6 +50,10 @@ static void load_back_menu(Menu *menu);
 static void draw_screen(void);
 static void handle_keypress(SDL_Keysym *key);
 static void execute_command(const char *command);
+#ifdef __unix__
+static void record_recent_app(const char *title);
+static void refresh_dashboard_recents(void);
+#endif
 static void choose_wallpaper(void);
 static void load_saved_wallpaper(void);
 static int weather_fetch_thread(void *data);
@@ -217,6 +222,7 @@ Uint32 refresh_period;
 Uint32 delay_period;
 Uint32 repeat_period;
 static Uint32 menu_animation_started = 0;
+static bool dashboard_catalog_transition = false;
 
 #ifdef __unix__
 static SDL_Thread *weather_thread = NULL;
@@ -255,6 +261,48 @@ static void init_sdl()
 }
 
 // A function to create the window and renderer
+static void refresh_window_geometry(void)
+{
+    int width = 0, height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    if (width <= 0 || height <= 0 ||
+        (width == geo.screen_width && height == geo.screen_height))
+        return;
+    geo.screen_width = width;
+    geo.screen_height = height;
+    geo.screen_margin = (int)(SCREEN_MARGIN * (float)height);
+    if (vignette_texture != NULL) {
+        SDL_DestroyTexture(vignette_texture);
+        vignette_texture = NULL;
+    }
+    create_vignette();
+    if (brand_texture != NULL) {
+        SDL_DestroyTexture(brand_texture);
+        brand_texture = NULL;
+    }
+#ifdef __unix__
+    if (remote_pin_texture != NULL) {
+        SDL_DestroyTexture(remote_pin_texture);
+        remote_pin_texture = NULL;
+    }
+#endif
+    create_brand_label();
+    if (config.clock_enabled)
+        resize_clock(clk);
+    if (current_menu != NULL) {
+        for (Entry *entry = current_menu->first_entry; entry != NULL; entry = entry->next) {
+            if (entry->icon) SDL_DestroyTexture(entry->icon);
+            if (entry->icon_selected) SDL_DestroyTexture(entry->icon_selected);
+            if (entry->title_texture) SDL_DestroyTexture(entry->title_texture);
+            entry->icon = NULL;
+            entry->icon_selected = NULL;
+            entry->title_texture = NULL;
+        }
+        current_menu->rendered = false;
+        load_menu(current_menu, false, false);
+    }
+}
+
 static void create_window()
 {
     window = SDL_CreateWindow(PROJECT_NAME,
@@ -726,6 +774,126 @@ static void handle_keypress(SDL_Keysym *key)
     }
 }
 
+
+#ifdef __unix__
+/* Persist recently launched app titles in the user's config directory. */
+static bool recent_apps_path(char *path, size_t size)
+{
+    const char *home = getenv("HOME");
+    if (home == NULL || *home == '\0')
+        return false;
+    char directory[MAX_PATH_CHARS + 1];
+    if (snprintf(directory, sizeof(directory), "%s/.config", home) >= (int)sizeof(directory))
+        return false;
+    mkdir(directory, 0700);
+    if (snprintf(directory, sizeof(directory), "%s/.config/flex-launcher", home) >= (int)sizeof(directory))
+        return false;
+    mkdir(directory, 0700);
+    return snprintf(path, size, "%s/recent-apps.txt", directory) < (int)size;
+}
+
+static void record_recent_app(const char *title)
+{
+    if (title == NULL || *title == '\0')
+        return;
+    char path[MAX_PATH_CHARS + 1];
+    if (!recent_apps_path(path, sizeof(path)))
+        return;
+    char recent[4][256] = {{0}};
+    size_t count = 0;
+    FILE *file = fopen(path, "r");
+    if (file != NULL) {
+        char line[256];
+        while (count < 4 && fgets(line, sizeof(line), file) != NULL) {
+            line[strcspn(line, "\r\n")] = '\0';
+            if (*line != '\0' && strcmp(line, title) != 0) {
+                snprintf(recent[count], sizeof(recent[count]), "%s", line);
+                count++;
+            }
+        }
+        fclose(file);
+    }
+    snprintf(recent[3], sizeof(recent[3]), "%s", recent[2]);
+    snprintf(recent[2], sizeof(recent[2]), "%s", recent[1]);
+    snprintf(recent[1], sizeof(recent[1]), "%s", recent[0]);
+    snprintf(recent[0], sizeof(recent[0]), "%s", title);
+    file = fopen(path, "w");
+    if (file != NULL) {
+        for (size_t i = 0; i < 4; i++)
+            if (*recent[i] != '\0')
+                fprintf(file, "%s\n", recent[i]);
+        fclose(file);
+    }
+}
+
+/* Reorder the four Dashboard app slots from the persistent launch history. */
+static void refresh_dashboard_recents(void)
+{
+    if (default_menu == NULL)
+        return;
+    char path[MAX_PATH_CHARS + 1];
+    if (!recent_apps_path(path, sizeof(path)))
+        return;
+    FILE *file = fopen(path, "r");
+    if (file == NULL)
+        return;
+    char recent[4][256] = {{0}};
+    size_t count = 0;
+    char line[256];
+    while (count < 4 && fgets(line, sizeof(line), file) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (*line != '\0') {
+            snprintf(recent[count], sizeof(recent[count]), "%s", line);
+            count++;
+        }
+    }
+    fclose(file);
+    Menu *apps = get_menu("Apps");
+    if (apps == NULL)
+        return;
+
+    bool menu_changed = false;
+    Entry *target = default_menu->first_entry;
+    for (size_t i = 0; i < count && target != NULL && i < 4; i++, target = target->next) {
+        Entry *source = apps->first_entry;
+        while (source != NULL && strcmp(source->title, recent[i]) != 0)
+            source = source->next;
+        if (source == NULL || source == target)
+            continue;
+
+        char *title = strdup(source->title);
+        char *icon_path = strdup(source->icon_path);
+        char *selected_path = source->icon_selected_path ? strdup(source->icon_selected_path) : NULL;
+        char *command = strdup(source->cmd);
+        if (title == NULL || icon_path == NULL || command == NULL) {
+            free(title); free(icon_path); free(selected_path); free(command);
+            continue;
+        }
+        free(target->title);
+        free(target->icon_path);
+        free(target->icon_selected_path);
+        free(target->cmd);
+        target->title = title;
+        target->icon_path = icon_path;
+        target->icon_selected_path = selected_path;
+        target->cmd = command;
+        target->title_offset = 0;
+        menu_changed = true;
+    }
+    if (menu_changed) {
+        for (Entry *entry = default_menu->first_entry; entry != NULL; entry = entry->next) {
+            if (entry->icon) SDL_DestroyTexture(entry->icon);
+            if (entry->icon_selected) SDL_DestroyTexture(entry->icon_selected);
+            if (entry->title_texture) SDL_DestroyTexture(entry->title_texture);
+            entry->icon = NULL;
+            entry->icon_selected = NULL;
+            entry->title_texture = NULL;
+        }
+        default_menu->rendered = false;
+    }
+}
+#endif
+
 // A function to quit the slideshow mode in case of error or program exit
 void quit_slideshow()
 {
@@ -902,10 +1070,21 @@ static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool res
     return load_menu(menu, set_back_menu, reset_position);
 }
 
+static bool is_dashboard_menu(void)
+{
+    return current_menu != NULL && current_menu == default_menu;
+}
+
+static bool is_apps_menu(void)
+{
+    return current_menu != NULL && current_menu->name != NULL &&
+           strcmp(current_menu->name, "Apps") == 0;
+}
+
 static bool is_shelf_menu(void)
 {
     return current_menu != NULL &&
-           (current_menu == default_menu ||
+           (is_dashboard_menu() || is_apps_menu() ||
             (current_menu->name != NULL && (strcmp(current_menu->name, "Settings") == 0 ||
              strcmp(current_menu->name, "System") == 0)));
 }
@@ -915,18 +1094,20 @@ static void calculate_button_geometry(Entry *entry, int buttons)
 {
     geo.num_buttons = buttons;
 
-    /* The home screen is a restrained TV-style shelf grid: four columns,
-       three rows. Submenus retain the original single-row layout. */
+    /* Dashboard is a single low-profile favourites shelf. Apps and Settings
+       use a four-column TV grid with generous gutters. */
     if (is_shelf_menu()) {
-        const int columns = 4;
-        const int tile_height = MIN(160, geo.screen_height / 6);
-        const int side_margin = geo.screen_width * 5 / 100;
-        const int max_tile_width = (geo.screen_width - 2 * side_margin - 72) / columns;
-        const int tile_width = MIN(tile_height * 185 / 100, max_tile_width);
-        const int row_pitch = tile_height + geo.font_height + config.title_padding + 54;
-        geo.x_margin = (geo.screen_width - (columns * tile_width + 72)) / 2;
-        geo.x_advance = tile_width + 24;
-        geo.y_margin = geo.screen_height * 12 / 100;
+        const bool dashboard = is_dashboard_menu();
+        const int columns = dashboard ? 5 : 4;
+        const int side_margin = geo.screen_width * 6 / 100;
+        const int gap = dashboard ? 18 : 28;
+        const int tile_height = dashboard ? MIN(112, geo.screen_height / 7) : MIN(142, geo.screen_height / 5);
+        const int max_tile_width = (geo.screen_width - 2 * side_margin - (columns - 1) * gap) / columns;
+        const int tile_width = dashboard ? max_tile_width : MIN(tile_height * 175 / 100, max_tile_width);
+        const int row_pitch = tile_height + geo.font_height + config.title_padding + (dashboard ? 22 : 34);
+        geo.x_margin = (geo.screen_width - (columns * tile_width + (columns - 1) * gap)) / 2;
+        geo.x_advance = tile_width + gap;
+        geo.y_margin = dashboard ? geo.screen_height * 69 / 100 : geo.screen_height * 17 / 100;
         if (config.highlight) {
             highlight->rect.w = tile_width + 2 * config.highlight_hpadding;
             highlight->rect.h = tile_height + 2 * config.highlight_vpadding;
@@ -984,10 +1165,17 @@ static void render_buttons(Menu *menu)
 // A function to move the selection left when clicked by user
 static void move_left()
 {
+    /* The Apps catalogue is a separate screen: left always returns home. */
+    if (is_apps_menu() && current_menu->page == 0 &&
+        current_menu->highlight_position == 0) {
+        load_back_menu(current_menu);
+        return;
+    }
     if (is_shelf_menu()) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
-        if (index % 4 == 0 &&
+        const unsigned int columns = is_dashboard_menu() ? 5 : 4;
+        if (index % columns == 0 &&
             !(current_menu->page > 0 && current_menu->highlight_position == 0))
             return;
     }
@@ -1036,6 +1224,11 @@ static void move_left()
 // A function to move the selection right when clicked by the user
 static void move_right()
 {
+    /* Right from Dashboard opens the complete application catalogue. */
+    if (is_dashboard_menu()) {
+        load_menu_by_name("Apps", true, true);
+        return;
+    }
     if (is_shelf_menu()) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
@@ -1093,7 +1286,7 @@ static void move_vertical(int direction)
     unsigned int index = current_menu->page * config.max_buttons +
                          current_menu->highlight_position;
     unsigned int target = index;
-    const unsigned int columns = 4;
+    const unsigned int columns = is_dashboard_menu() ? 5 : 4;
 
     if (direction < 0) {
         if (index < columns)
@@ -1166,18 +1359,20 @@ static void draw_screen()
         if (config.scroll_indicators && current_menu->page > 0)
             SDL_RenderCopyEx(renderer, scroll->texture, NULL, &scroll->rect_left, 0, NULL, SDL_FLIP_HORIZONTAL);
 
+        /* Dashboard-only status layer. The catalogue is intentionally clean:
+           no weather, clock, date or remote PIN over app tiles. */
+        if (is_dashboard_menu()) {
 #ifdef __unix__
-        if (weather_texture != NULL)
-            SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
-        if (remote_pin_texture != NULL)
-            SDL_RenderCopy(renderer, remote_pin_texture, NULL, &remote_pin_rect);
+            if (weather_texture != NULL)
+                SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
+            if (remote_pin_texture != NULL)
+                SDL_RenderCopy(renderer, remote_pin_texture, NULL, &remote_pin_rect);
 #endif
-
-        // Draw clock
-        if (config.clock_enabled) {
-            SDL_RenderCopy(renderer, clk->time_texture, NULL, &clk->time_rect);
-            if (config.clock_show_date)
-                SDL_RenderCopy(renderer, clk->date_texture, NULL, &clk->date_rect);
+            if (config.clock_enabled) {
+                SDL_RenderCopy(renderer, clk->time_texture, NULL, &clk->time_rect);
+                if (config.clock_show_date)
+                    SDL_RenderCopy(renderer, clk->date_texture, NULL, &clk->date_rect);
+            }
         }
 
         // Material 3 app surfaces: calm, rounded containers beneath each tile.
@@ -1194,8 +1389,8 @@ static void draw_screen()
             card_entry = card_entry->next;
         }
 
-        // Draw brand label and weather below it.
-        if (brand_texture != NULL)
+        // Keep branding on the Dashboard; Apps gets a clean canvas.
+        if (is_dashboard_menu() && brand_texture != NULL)
             SDL_RenderCopy(renderer, brand_texture, NULL, &brand_rect);
 
         // Draw highlight
@@ -1477,6 +1672,9 @@ static void execute_command(const char *command)
     else {
         SDL_Delay(50);
         if (start_process(cmd, true)) {
+#ifdef __unix__
+            record_recent_app(current_entry->title);
+#endif
             state.application_launching = true;
             ticks.application_launched = ticks.main;
             if (config.on_launch == ON_LAUNCH_BLANK)
@@ -1780,6 +1978,13 @@ static inline void post_launch()
     ticks.main = SDL_GetTicks();
     ticks.last_input = ticks.main;
 
+    // Refresh Dashboard favourites from the persistent launch history.
+#ifdef __unix__
+    refresh_dashboard_recents();
+    if (current_menu == default_menu)
+        load_menu(default_menu, false, true);
+#endif
+
     // Post-application updates
     if (config.clock_enabled)
         update_clock(true);
@@ -1961,6 +2166,11 @@ int main(int argc, char *argv[])
         debug_menu_entries(config.first_menu, config.num_menus);
     }
 
+    // Restore the user's four most recently launched apps before first render.
+#ifdef __unix__
+    refresh_dashboard_recents();
+#endif
+
     // Load the default menu and display it
     error = load_menu(default_menu, false, true);
     if (error)
@@ -2023,6 +2233,12 @@ int main(int argc, char *argv[])
                     break;
 
                 case SDL_WINDOWEVENT:
+                    if (event.window.windowID == SDL_GetWindowID(window) &&
+                        (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                         event.window.event == SDL_WINDOWEVENT_RESIZED)) {
+                        refresh_window_geometry();
+                    }
+
 #ifdef __unix__
                     /* Ignore auxiliary overlay events; only the launcher window
                        participates in external-application focus tracking. */

@@ -323,6 +323,116 @@ if main and system:
                 normalized.append(line)
         lines[ss+1:se] = normalized
 
+
+    # TV 3.1: split the Dashboard from the Apps catalogue and promote
+    # AirPlay/Quick Settings to system features. Preserve user-defined apps.
+    def section_bounds(name):
+        try:
+            begin = next(i for i, line in enumerate(lines) if line.strip() == f"[{name}]")
+        except StopIteration:
+            return None
+        finish = next((i for i in range(begin + 1, len(lines))
+                       if re.match(r"^\s*\[", lines[i])), len(lines))
+        return begin, finish
+
+    def read_entries(name):
+        bounds_ = section_bounds(name)
+        if not bounds_:
+            return []
+        begin, finish = bounds_
+        return [line.rstrip("\n") for line in lines[begin+1:finish]
+                if re.match(r"^\s*Entry\d+\s*=", line)]
+
+    def write_entries(name, entries):
+        bounds_ = section_bounds(name)
+        normalized = []
+        number = 1
+        for line in entries:
+            if re.match(r"^\s*Entry\d+\s*=", line):
+                value = line.split("=", 1)[1].strip()
+                normalized.append(f"Entry{number}={value}\n")
+                number += 1
+        if bounds_:
+            begin, finish = bounds_
+            non_entries = [line for line in lines[begin+1:finish]
+                           if not re.match(r"^\s*Entry\d+\s*=", line)]
+            lines[begin+1:finish] = normalized + non_entries
+        else:
+            if lines and lines[-1].strip():
+                lines.append("\n")
+            lines.extend([f"[{name}]\n"] + normalized)
+
+    main_entries = read_entries("Main")
+    apps_entries = read_entries("Apps")
+    settings_entries = read_entries("Settings")
+    system_entries = read_entries("System")
+    all_app_entries = []
+    for line in apps_entries + main_entries:
+        value = line.split("=", 1)[1].strip()
+        fields = value.split(";", 2)
+        if len(fields) == 3 and not fields[2].startswith(":"):
+            if not any(existing.split("=", 1)[1].split(";", 2)[2] == fields[2]
+                       for existing in all_app_entries):
+                all_app_entries.append(line)
+
+    # Keep the original four starter apps as first-run defaults; future
+    # recency tracking will reorder these without resetting user choices.
+    preferred = ["YouTube", "Kinopoisk", "Spotify", "ChatGPT"]
+    def app_title(line):
+        return line.split("=", 1)[1].split(";", 1)[0].strip()
+    all_app_entries.sort(key=lambda line: (
+        preferred.index(app_title(line)) if app_title(line) in preferred else len(preferred),
+        app_title(line).lower()
+    ))
+    dashboard_apps = all_app_entries[:4]
+    dashboard = dashboard_apps + [
+        "Entry5=Settings;/usr/share/flex-launcher/assets/icons/settings.svg;:submenu Settings"
+    ]
+    write_entries("Main", dashboard)
+    write_entries("Apps", all_app_entries)
+
+    # Settings is the single home for system controls and maintenance.
+    remove_commands = (
+        "system-settings.py network", "system-settings.py bluetooth",
+        "system-settings.py audio", "system-settings.py display",
+        "system-settings.py quick", "recent-apps.py", ":desktop",
+        "airplay-control.py toggle"
+    )
+    settings_entries = [line for line in settings_entries
+                        if not any(token in line for token in remove_commands)]
+    settings_actions = [
+        ("Quick Settings", "/usr/share/flex-launcher/assets/icons/settings.svg",
+         ":fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick"),
+        ("Recent Apps", "/usr/share/flex-launcher/assets/icons/settings.svg",
+         ":fork python3 /usr/share/flex-launcher/scripts/recent-apps.py"),
+        ("Show desktop", "/usr/share/flex-launcher/assets/icons/desktop.svg", ":desktop"),
+        ("AirPlay", "/usr/share/flex-launcher/assets/icons/airplay.svg",
+         ":fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle"),
+        ("Power", "/usr/share/flex-launcher/assets/icons/power.svg", ":submenu System"),
+    ]
+    for label, icon, command in settings_actions:
+        if not any(command in line for line in settings_entries):
+            settings_entries.append(f"Entry{len(settings_entries)+1}={label};{icon};{command}")
+    write_entries("Settings", settings_entries)
+
+    # The System submenu remains limited to power actions; Settings is
+    # reachable directly from the Dashboard.
+    system_entries = [line for line in system_entries
+                      if not any(token in line for token in
+                                 ("Quick Settings", "Recent Apps", "Show desktop",
+                                  ":submenu Settings", "airplay-control.py"))]
+    write_entries("System", system_entries)
+
+    # Remove the former standalone AirPlay tile and obsolete Apps shortcut
+    # from any migrated custom menu.
+    main = section_bounds("Main")
+    if main:
+        begin, finish = main
+        lines[begin+1:finish] = [
+            line for line in lines[begin+1:finish]
+            if "airplay-control.py" not in line and not re.search(r";\s*:submenu Apps\s*$", line)
+        ]
+
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 PY
