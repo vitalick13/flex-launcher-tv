@@ -183,6 +183,7 @@ static SDL_Window *app_overlay_window = NULL;
 static SDL_Renderer *app_overlay_renderer = NULL;
 static bool app_overlay_visible = false;
 static Uint32 app_overlay_deadline = 0;
+static Uint32 app_overlay_slide_started = 0;
 #endif
 Menu *default_menu                    = NULL;
 Menu *current_menu                    = NULL;
@@ -394,8 +395,10 @@ static void update_app_overlay(void)
     if (mouse_y <= 4) {
         app_overlay_deadline = SDL_GetTicks() + 1800;
         if (!app_overlay_visible) {
+            SDL_SetWindowPosition(app_overlay_window, panel_x, -50);
             SDL_ShowWindow(app_overlay_window);
             app_overlay_visible = true;
+            app_overlay_slide_started = SDL_GetTicks();
         }
     } else if (over_panel) {
         app_overlay_deadline = SDL_GetTicks() + 700;
@@ -407,6 +410,12 @@ static void update_app_overlay(void)
 
     if (!app_overlay_visible)
         return;
+
+    /* Slide the control strip down from the top edge instead of popping in. */
+    Uint32 slide_elapsed = SDL_GetTicks() - app_overlay_slide_started;
+    float slide_progress = slide_elapsed >= 180 ? 1.0f : (float)slide_elapsed / 180.0f;
+    int slide_y = -50 + (int)(50.0f * slide_progress + 0.5f);
+    SDL_SetWindowPosition(app_overlay_window, panel_x, slide_y);
 
     SDL_SetRenderDrawColor(app_overlay_renderer, 20, 22, 28, 238);
     SDL_RenderClear(app_overlay_renderer);
