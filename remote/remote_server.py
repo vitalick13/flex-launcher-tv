@@ -76,7 +76,15 @@ def action(payload):
         except FileNotFoundError:
             run(["xdotool", "type", "--clearmodifiers", "--delay", "1", "--", value])
     elif name == "back":
-        run(["xdotool", "key", "--clearmodifiers", "Escape"])
+        active = run(["xprop", "-root", "_NET_ACTIVE_WINDOW"]).stdout.decode("utf-8", "replace")
+        match = re.search(r"0x([0-9a-fA-F]+)", active)
+        active_id = ("0x" + match.group(1).lower()) if match and match.group(1) != "0" else ""
+        windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
+        active_title = next((line.split(None, 3)[3] for line in windows
+                             if active_id and len(line.split(None, 3)) == 4 and
+                             line.split(None, 3)[0].lower() == active_id), "")
+        key = "BackSpace" if active_title == "Flex Launcher" or "App Switcher" in active_title else "Escape"
+        run(["xdotool", "key", "--clearmodifiers", key])
     elif name == "home":
         windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
         launcher_id = next((line.split(None, 3)[0] for line in windows
