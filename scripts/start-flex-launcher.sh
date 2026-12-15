@@ -124,6 +124,7 @@ if main and system:
         "restart": "restart.svg",
         "sleep": "sleep.svg",
         "pinterest": "pinterest.svg",
+        "airplay": "airplay.svg",
     }
     for section_name in ("Main", "System", "Settings"):
         section = bounds(section_name)
@@ -210,6 +211,26 @@ if main and system:
                 match = re.match(r"^(\s*" + re.escape(key) + r"\s*=\s*)(.*?)(\s+#.*)?$", lines[index])
                 if match and match.group(2).strip().lower() == old_value.lower():
                     lines[index] = match.group(1) + new_value + (match.group(3) or "") + "\n"
+
+    # Add the AirPlay receiver tile to existing per-user Home menus.
+    main = bounds("Main")
+    if main:
+        ms, me = main
+        main_lines = lines[ms+1:me]
+        airplay_command = ":fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle"
+        if not any(airplay_command in line for line in main_lines):
+            system_index = next((i for i, line in enumerate(main_lines)
+                                 if re.search(r";\\s*:submenu\\s+System\\s*$", line)), len(main_lines))
+            main_lines.insert(system_index, f"Entry{len(main_lines)+1}=AirPlay;/usr/share/flex-launcher/assets/icons/airplay.svg;{airplay_command}\\n")
+        normalized = []
+        number = 1
+        for line in main_lines:
+            if re.match(r"^\\s*Entry\\d+\\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\\n")
+                number += 1
+            else:
+                normalized.append(line)
+        lines[ms+1:me] = normalized
 
     # Keep website and wallpaper management in Settings, not on the home screen
     # or duplicated in System. Preserve unrelated custom entries.
