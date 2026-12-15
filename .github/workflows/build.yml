@@ -35,9 +35,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate launcher config migration
+      - name: Validate launcher shell syntax
+        run: bash -n scripts/start-flex-launcher.sh
+      - name: Install build dependencies
         run: |
-          bash -n scripts/start-flex-launcher.sh
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config python3 git ca-certificates file \
+            libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libinih-dev \
+            libssl-dev libplist-dev libavahi-compat-libdnssd-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libx11-dev libdbus-1-dev
+      - name: Test TV 3.1 config migration
+        run: |
           python3 - <<'PY'
           from pathlib import Path
           import re, subprocess, sys, tempfile
@@ -91,15 +101,6 @@ jobs:
               assert "/home/test/wallpaper.jpg" in data["Background"]
           print("TV 3.1 config migration test passed")
           PY
-      - name: Install build dependencies
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            build-essential cmake pkg-config python3 git ca-certificates file \
-            libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libinih-dev \
-            libssl-dev libplist-dev libavahi-compat-libdnssd-dev \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libx11-dev libdbus-1-dev
       - name: Build pinned UxPlay 1.73.7
         run: |
           git clone --depth 1 --branch v1.73.7 https://github.com/FDH2/UxPlay.git uxplay-src
