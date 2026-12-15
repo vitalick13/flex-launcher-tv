@@ -10,3 +10,4 @@ CITY="$(printf '%s' "$CITY" | tr -d '\r\n')"
 case "$CITY" in *';'*|*'|'*|*'"'*|*'\\'* ) zenity --error --text="Недопустимые символы в названии города." 2>/dev/null || true; exit 1 ;; esac
 if [ -n "$CITY" ]; then printf '%s\n' "$CITY" > "$CITY_FILE"; else rm -f "$CITY_FILE"; fi
 zenity --info --title="Weather location" --text="$(if [ -n "$CITY" ]; then printf 'Погода для: %s' "$CITY"; else printf 'Включена автоматическая геолокация по IP'; fi)" 2>/dev/null || true
+nohup sh -c 'sleep 1; pkill -x flex-launcher 2>/dev/null || true; exec /usr/share/flex-launcher/scripts/start-flex-launcher.sh' >/dev/null 2>&1 &
