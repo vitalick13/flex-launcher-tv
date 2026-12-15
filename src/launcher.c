@@ -1109,6 +1109,13 @@ static void draw_screen()
             float eased = 1.0f - (1.0f - progress) * (1.0f - progress) * (1.0f - progress);
             Uint8 alpha = (Uint8)(255.0f * eased);
             float scale = 0.94f + 0.06f * eased;
+            /* Selected tile gets a restrained spring/bounce animation.
+               While an application starts, the same pulse acts as a loading cue. */
+            if (i == (int)current_menu->highlight_position) {
+                float phase = (float)(SDL_GetTicks() % 920) / 920.0f;
+                float bounce = SDL_fabsf(SDL_sinf(phase * 6.2831853f));
+                scale *= 1.0f + (state.application_launching ? 0.075f : 0.035f) * bounce;
+            }
             SDL_Rect animated_icon = entry->icon_rect;
             animated_icon.w = (int)(entry->icon_rect.w * scale);
             animated_icon.h = (int)(entry->icon_rect.h * scale);
@@ -1183,7 +1190,14 @@ static int weather_fetch_thread(void *data)
 {
     UNUSED(data);
     char output[256] = {0};
-    FILE *pipe = popen("curl -fsS --max-time 8 'https://wttr.in/?format=%l|%t|%C' 2>/dev/null", "r");
+    FILE *pipe = popen(
+        "city_file=\"${XDG_CONFIG_HOME:-$HOME/.config}/flex-launcher/weather.city\"; "
+        "city=$(cat \"$city_file\" 2>/dev/null || true); "
+        "if [ -z \"$city\" ]; then city=$(curl -fsS --max-time 4 https://ipapi.co/city/ 2>/dev/null || true); fi; "
+        "if [ -n \"$city\" ]; then "
+        "encoded=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' \"$city\"); "
+        "curl -fsS --max-time 8 \"https://wttr.in/$encoded?format=%l|%t|%C\" 2>/dev/null; "
+        "else curl -fsS --max-time 8 'https://wttr.in/?format=%l|%t|%C' 2>/dev/null; fi", "r");
     if (pipe != NULL) {
         if (fgets(output, sizeof(output), pipe) != NULL)
             output[strcspn(output, "\r\n")] = '\0';
