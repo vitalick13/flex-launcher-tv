@@ -7,14 +7,6 @@ USER_CONFIG="$USER_DIR/config.ini"
 ICON="/usr/share/flex-launcher/assets/icons/system.png"
 mkdir -p "$USER_DIR"
 
-# The launcher is intentionally always-on-top. Lower it while Zenity dialogs
-# are open so the management UI cannot appear hidden behind the fullscreen window.
-WINDOW_TITLE="Flex Launcher"
-wmctrl -r "$WINDOW_TITLE" -b remove,above 2>/dev/null || true
-restore_launcher() {
-    wmctrl -r "$WINDOW_TITLE" -b add,above 2>/dev/null || true
-}
-trap restore_launcher EXIT
 [ -f "$USER_CONFIG" ] || cp "$SYSTEM_CONFIG" "$USER_CONFIG"
 
 ACTION="$(zenity --list --title="Manage websites" --text="Choose what to do with website cards" --column="Action" "Edit website" "Remove website" 2>/dev/null)" || exit 0
