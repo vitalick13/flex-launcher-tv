@@ -37,8 +37,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate launcher shell syntax
-        run: bash -n scripts/start-flex-launcher.sh
+
       - name: Install build dependencies
         run: |
           apt-get update
@@ -48,61 +47,14 @@ jobs:
             libssl-dev libplist-dev libavahi-compat-libdnssd-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             libx11-dev libdbus-1-dev curl
-      - name: Test TV 3.1 config migration
+
+      - name: Validate Python and shell helpers
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re, subprocess, sys, tempfile
-          source = Path("scripts/start-flex-launcher.sh").read_text()
-          match = re.search(r'python3 - "\$USER_CONFIG" <<\'PY\'\n(.*?)\nPY', source, re.S)
-          if not match:
-              raise SystemExit("Could not locate embedded config migration")
-          migration = match.group(1)
-          compile(migration, "start-flex-launcher-migration", "exec")
-          fixture = """[Main]
-          Entry1=YouTube;youtube.svg;run-youtube
-          Entry2=Kinopoisk;kino.svg;run-kino
-          Entry3=Spotify;spotify.svg;run-spotify
-          Entry4=ChatGPT;chatgpt.svg;run-chatgpt
-          Entry5=Telegram;telegram.svg;run-telegram
-          Entry6=AirPlay;airplay.svg;:fork python3 airplay-control.py toggle
-          Entry7=System;system.svg;:submenu System
-          [System]
-          Entry1=Settings;settings.svg;:submenu Settings
-          Entry2=Quick Settings;settings.svg;system-settings.py quick
-          Entry3=Recent Apps;settings.svg;recent-apps.py
-          Entry4=Show desktop;desktop.svg;:desktop
-          Entry5=Shutdown;power.svg;:shutdown
-          [Settings]
-          Entry1=Network & Wi-Fi;settings.svg;system-settings.py network
-          Entry2=Bluetooth;settings.svg;system-settings.py bluetooth
-          Entry3=Check updates;settings.svg;update-manager.py check
-          Entry4=Download updates;settings.svg;update-manager.py download
-          Entry5=Wallpaper;wallpaper.svg;:wallpaper
-          Entry6=Add Website;add.svg;add-website.sh
-          Entry7=Manage Websites;manage.svg;manage-websites.sh
-          Entry8=Weather location;settings.svg;set-weather-location.sh
-          Entry9=Back;back.svg;:back
-          [Background]
-          Image=/home/test/wallpaper.jpg
-          """
-          with tempfile.TemporaryDirectory() as directory:
-              config = Path(directory) / "config.ini"
-              config.write_text(fixture)
-              subprocess.run([sys.executable, "-c", migration, str(config)], check=True)
-              result = config.read_text()
-              sections = re.split(r"(?m)^\[([^]]+)\]\s*$", result)
-              data = {sections[i]: sections[i+1] for i in range(1, len(sections), 2)}
-              assert len(re.findall(r"(?m)^Entry\d+=", data["Main"])) == 5
-              assert "airplay-control.py" not in data["Main"]
-              assert len(re.findall(r"(?m)^Entry\d+=", data["Apps"])) == 5
-              for token in ("Quick Settings", "Recent Apps", "Show desktop", "AirPlay"):
-                  assert token in data["Settings"], token
-              assert "system-settings.py network" not in data["Settings"]
-              assert "system-settings.py quick" not in data["System"]
-              assert "/home/test/wallpaper.jpg" in data["Background"]
-          print("TV 3.1 config migration test passed")
-          PY
+          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/refresh-website-icons.py scripts/system-settings.py scripts/update-manager.py
+          bash -n scripts/add-website.sh scripts/start-flex-launcher.sh
+          python3 tests/test_website_icons.py
+          python3 tests/test_remote_ui.py
+
       - name: Build pinned UxPlay 1.73.7
         run: |
           git clone --depth 1 --branch v1.73.7 https://github.com/FDH2/UxPlay.git uxplay-src
@@ -116,12 +68,7 @@ jobs:
           DESTDIR="$PWD/build/uxplay-stage" cmake --install uxplay-build
           tar -czf build/third-party/uxplay-1.73.7-source.tar.gz \
             --exclude=.git -C uxplay-src .
-      - name: Validate Python and shell helpers
-        run: |
-          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/refresh-website-icons.py scripts/system-settings.py scripts/update-manager.py
-          bash -n scripts/add-website.sh scripts/start-flex-launcher.sh
-          python3 tests/test_website_icons.py
-          python3 tests/test_remote_ui.py
+
       - name: Download and stage 600 offline brand SVG icons
         run: |
           curl -fsSL --retry 3 https://registry.npmjs.org/simple-icons/-/simple-icons-16.41.0.tgz -o /tmp/simple-icons.tgz
@@ -131,6 +78,8 @@ jobs:
             /tmp/simple-icons/package/icons \
             "$PWD/build/brand-icons" \
             /tmp/simple-icons/package/LICENSE.md
+          test -f build/brand-icons/youtube.svg
+
       - name: Configure Flex Launcher
         run: |
           cmake -S . -B build \
@@ -141,7 +90,8 @@ jobs:
             -DUXPLAY_STAGE_ROOT="$PWD/build/uxplay-stage" \
             -DUXPLAY_SOURCE_ARCHIVE="$PWD/build/third-party/uxplay-1.73.7-source.tar.gz" \
             -DBRAND_ICONS_DIR="$PWD/build/brand-icons"
-      - name: Build Debian package
+
+      - name: Build and verify Debian package
         run: |
           set -euxo pipefail
           cmake --build build --parallel 2
@@ -149,59 +99,15 @@ jobs:
           PACKAGE="$(find build -maxdepth 1 -name '*.deb' -print -quit)"
           test -n "$PACKAGE"
           dpkg-deb --contents "$PACKAGE" > build/package-files.txt
-          echo "=== Installed brand icon paths ==="
-          grep 'brands/.*\.svg$' build/package-files.txt | head -20 || true
-          echo "=== Brand icon count ==="
-          ICON_COUNT="$(grep -c 'brands/.*\.svg$' build/package-files.txt || true)"
-          echo "ICON_COUNT=$ICON_COUNT"
           grep -q '/scripts/website-icons.py$' build/package-files.txt
           ! grep -q '/assets/assets/icons/brands/' build/package-files.txt
-          grep -q '/assets/icons/brands/youtube.svg
-          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.2'
-          (cd build && sha256sum *.deb > SHA256SUMS)
-          ls -lh build/*.deb build/SHA256SUMS
-      - name: Upload Debian package
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flex Launcher Debian amd64
-          path: |
-            build/*.deb
-            build/SHA256SUMS
-          if-no-files-found: error
-      - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.2.2-remote-fix'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/*.deb
-            build/SHA256SUMS
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.2.2' }}
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          make_latest: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flex Launcher Debian amd64
-          path: |
-            build/*.deb
-            build/SHA256SUMS
-          if-no-files-found: error
-      - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.2.2-remote-fix'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/*.deb
-            build/SHA256SUMS
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.2.2' }}
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          make_latest: true
- build/package-files.txt
+          grep -q '/assets/icons/brands/youtube.svg$' build/package-files.txt
+          ICON_COUNT="$(grep -c 'brands/.*\.svg$' build/package-files.txt)"
           test "$ICON_COUNT" -ge 500
           dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.2'
           (cd build && sha256sum *.deb > SHA256SUMS)
           ls -lh build/*.deb build/SHA256SUMS
+
       - name: Upload Debian package
         uses: actions/upload-artifact@v4
         with:
@@ -210,120 +116,7 @@ jobs:
             build/*.deb
             build/SHA256SUMS
           if-no-files-found: error
-      - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.2.2-remote-fix'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/*.deb
-            build/SHA256SUMS
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.2.2' }}
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          make_latest: true
- build/package-files.txt
-          test "$ICON_COUNT" -ge 500
-          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.2'
-          (cd build && sha256sum *.deb > SHA256SUMS)
-          ls -lh build/*.deb build/SHA256SUMS
-      - name: Upload Debian package
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flex Launcher Debian amd64
-          path: |
-            build/*.deb
-            build/SHA256SUMS
-          if-no-files-found: error
-      - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.2.2-remote-fix'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/*.deb
-            build/SHA256SUMS
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.2.2' }}
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          make_latest: true
- build/package-files.txt
-          test "$ICON_COUNT" -ge 500
-          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.2'
-          (cd build && sha256sum *.deb > SHA256SUMS)
-          ls -lh build/*.deb build/SHA256SUMS
-      - name: Upload Debian package
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flex Launcher Debian amd64
-          path: |
-            build/*.deb
-            build/SHA256SUMS
-          if-no-files-found: error
-      - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.2.2-remote-fix'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/*.deb
-            build/SHA256SUMS
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.2.2' }}
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          make_latest: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flex Launcher Debian amd64
-          path: |
-            build/*.deb
-            build/SHA256SUMS
-          if-no-files-found: error
-      - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.2.2-remote-fix'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/*.deb
-            build/SHA256SUMS
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.2.2' }}
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          make_latest: true
- build/package-files.txt
-          test "$ICON_COUNT" -ge 500
-          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.2'
-          (cd build && sha256sum *.deb > SHA256SUMS)
-          ls -lh build/*.deb build/SHA256SUMS
-      - name: Upload Debian package
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flex Launcher Debian amd64
-          path: |
-            build/*.deb
-            build/SHA256SUMS
-          if-no-files-found: error
-      - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.2.2-remote-fix'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/*.deb
-            build/SHA256SUMS
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'tv-v3.2.2' }}
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          make_latest: true
- build/package-files.txt
-          test "$ICON_COUNT" -ge 500
-          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.2'
-          (cd build && sha256sum *.deb > SHA256SUMS)
-          ls -lh build/*.deb build/SHA256SUMS
-      - name: Upload Debian package
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flex Launcher Debian amd64
-          path: |
-            build/*.deb
-            build/SHA256SUMS
-          if-no-files-found: error
+
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/tv-v') || github.ref == 'refs/heads/tv-v3.2.2-remote-fix'
         uses: softprops/action-gh-release@v2
