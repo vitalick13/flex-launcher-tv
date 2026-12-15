@@ -43,6 +43,7 @@ static void calculate_button_geometry(Entry *entry, int buttons);
 static void render_buttons(Menu *menu);
 static void move_left(void);
 static void move_right(void);
+static void move_vertical(int direction);
 static void load_submenu(const char *submenu);
 static void load_back_menu(Menu *menu);
 static void draw_screen(void);
@@ -695,6 +696,10 @@ static void handle_keypress(SDL_Keysym *key)
         move_left();
     else if (key->sym == SDLK_RIGHT)
         move_right();
+    else if (key->sym == SDLK_UP)
+        move_vertical(-1);
+    else if (key->sym == SDLK_DOWN)
+        move_vertical(1);
     else if (key->sym == SDLK_RETURN) {
         log_debug("Selected Entry:\n"
             "Title: %s\n"
@@ -900,23 +905,47 @@ static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool res
 // A function to calculate the layout of the buttons
 static void calculate_button_geometry(Entry *entry, int buttons)
 {
-    // Calculate proper spacing
+    geo.num_buttons = buttons;
+
+    /* The home screen is a restrained TV-style shelf grid: four columns,
+       three rows. Submenus retain the original single-row layout. */
+    if (current_menu == default_menu) {
+        const int columns = 4;
+        const int tile_size = 120;
+        const int row_pitch = 205;
+        geo.x_margin = geo.screen_width * 3 / 40;
+        geo.x_advance = (geo.screen_width - 2 * geo.x_margin - tile_size) / (columns - 1);
+        geo.y_margin = geo.screen_height * 16 / 100;
+        for (int i = 0; i < geo.num_buttons; i++) {
+            int column = i % columns;
+            int row = i / columns;
+            entry->icon_rect.x = geo.x_margin + column * geo.x_advance;
+            entry->icon_rect.y = geo.y_margin + row * row_pitch;
+            entry->icon_rect.w = tile_size;
+            entry->icon_rect.h = tile_size;
+            entry->text_rect.x = entry->icon_rect.x +
+                                 (entry->icon_rect.w - entry->text_rect.w) / 2;
+            entry->text_rect.y = entry->icon_rect.y + tile_size + entry->title_offset +
+                                 config.title_padding;
+            entry = entry->next;
+        }
+        return;
+    }
+
+    // Standard one-row submenu layout.
     geo.x_margin = (geo.screen_width - config.icon_size*buttons -
                    buttons*config.icon_spacing + config.icon_spacing) / 2;
     geo.x_advance = config.icon_size + config.icon_spacing;
-    geo.num_buttons = buttons;
-
-    // Assign values to entries
     for (int i = 0; i < geo.num_buttons; i++) {
-            entry->icon_rect.x = geo.x_margin + i*geo.x_advance;
-            entry->icon_rect.y = geo.y_margin;
-            entry->icon_rect.w = config.icon_size;
-            entry->icon_rect.h = config.icon_size;
-            entry->text_rect.x = entry->icon_rect.x +
-                                 (entry->icon_rect.w - entry->text_rect.w) / 2;
-            entry->text_rect.y = entry->icon_rect.y + config.icon_size + entry->title_offset + 
-                                 config.title_padding;
-            entry = entry->next;
+        entry->icon_rect.x = geo.x_margin + i*geo.x_advance;
+        entry->icon_rect.y = geo.y_margin;
+        entry->icon_rect.w = config.icon_size;
+        entry->icon_rect.h = config.icon_size;
+        entry->text_rect.x = entry->icon_rect.x +
+                             (entry->icon_rect.w - entry->text_rect.w) / 2;
+        entry->text_rect.y = entry->icon_rect.y + config.icon_size + entry->title_offset +
+                             config.title_padding;
+        entry = entry->next;
     }
 }
 
@@ -1014,6 +1043,47 @@ static void move_right()
         if (config.highlight)
             highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
         calculate_button_geometry(current_menu->root_entry, (int) MIN(current_menu->num_entries, config.max_buttons));
+    }
+}
+
+// Move between home shelves without changing the horizontal selection model.
+static void move_vertical(int direction)
+{
+    if (current_menu != default_menu || direction == 0)
+        return;
+
+    unsigned int index = current_menu->page * config.max_buttons +
+                         current_menu->highlight_position;
+    unsigned int target = index;
+    const unsigned int columns = 4;
+
+    if (direction < 0) {
+        if (index < columns)
+            return;
+        target = index - columns;
+    } else {
+        if (index + columns >= current_menu->num_entries)
+            return;
+        target = index + columns;
+    }
+
+    unsigned int target_page = target / config.max_buttons;
+    unsigned int page_start = target_page * config.max_buttons;
+    unsigned int visible = current_menu->num_entries - page_start;
+    if (visible > config.max_buttons)
+        visible = config.max_buttons;
+
+    current_menu->page = target_page;
+    current_menu->root_entry = advance_entries(current_menu->first_entry,
+                                                (int)page_start, DIRECTION_RIGHT);
+    current_menu->highlight_position = target - page_start;
+    current_entry = advance_entries(current_menu->root_entry,
+                                    (int)current_menu->highlight_position,
+                                    DIRECTION_RIGHT);
+    calculate_button_geometry(current_menu->root_entry, (int)visible);
+    if (config.highlight) {
+        highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
+        highlight->rect.y = current_entry->icon_rect.y - config.highlight_vpadding;
     }
 }
 
