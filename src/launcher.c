@@ -22,6 +22,7 @@
 static void init_sdl(void);
 static void init_sdl_image(void);
 static void create_window(void);
+static void refresh_window_geometry(void);
 static void create_vignette(void);
 static void create_brand_label(void);
 static void draw_material_card(SDL_Rect rect);
@@ -260,6 +261,48 @@ static void init_sdl()
 }
 
 // A function to create the window and renderer
+static void refresh_window_geometry(void)
+{
+    int width = 0, height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    if (width <= 0 || height <= 0 ||
+        (width == geo.screen_width && height == geo.screen_height))
+        return;
+    geo.screen_width = width;
+    geo.screen_height = height;
+    geo.screen_margin = (int)(SCREEN_MARGIN * (float)height);
+    if (vignette_texture != NULL) {
+        SDL_DestroyTexture(vignette_texture);
+        vignette_texture = NULL;
+    }
+    create_vignette();
+    if (brand_texture != NULL) {
+        SDL_DestroyTexture(brand_texture);
+        brand_texture = NULL;
+    }
+#ifdef __unix__
+    if (remote_pin_texture != NULL) {
+        SDL_DestroyTexture(remote_pin_texture);
+        remote_pin_texture = NULL;
+    }
+#endif
+    create_brand_label();
+    if (config.clock_enabled)
+        resize_clock(clk);
+    if (current_menu != NULL) {
+        for (Entry *entry = current_menu->first_entry; entry != NULL; entry = entry->next) {
+            if (entry->icon) SDL_DestroyTexture(entry->icon);
+            if (entry->icon_selected) SDL_DestroyTexture(entry->icon_selected);
+            if (entry->title_texture) SDL_DestroyTexture(entry->title_texture);
+            entry->icon = NULL;
+            entry->icon_selected = NULL;
+            entry->title_texture = NULL;
+        }
+        current_menu->rendered = false;
+        load_menu(current_menu, false, false);
+    }
+}
+
 static void create_window()
 {
     window = SDL_CreateWindow(PROJECT_NAME,
@@ -2190,6 +2233,12 @@ int main(int argc, char *argv[])
                     break;
 
                 case SDL_WINDOWEVENT:
+                    if (event.window.windowID == SDL_GetWindowID(window) &&
+                        (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                         event.window.event == SDL_WINDOWEVENT_RESIZED)) {
+                        refresh_window_geometry();
+                    }
+
 #ifdef __unix__
                     /* Ignore auxiliary overlay events; only the launcher window
                        participates in external-application focus tracking. */
