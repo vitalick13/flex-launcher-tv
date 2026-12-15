@@ -217,6 +217,7 @@ Uint32 refresh_period;
 Uint32 delay_period;
 Uint32 repeat_period;
 static Uint32 menu_animation_started = 0;
+static bool dashboard_catalog_transition = false;
 
 #ifdef __unix__
 static SDL_Thread *weather_thread = NULL;
@@ -902,10 +903,21 @@ static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool res
     return load_menu(menu, set_back_menu, reset_position);
 }
 
+static bool is_dashboard_menu(void)
+{
+    return current_menu != NULL && current_menu == default_menu;
+}
+
+static bool is_apps_menu(void)
+{
+    return current_menu != NULL && current_menu->name != NULL &&
+           strcmp(current_menu->name, "Apps") == 0;
+}
+
 static bool is_shelf_menu(void)
 {
     return current_menu != NULL &&
-           (current_menu == default_menu ||
+           (is_dashboard_menu() || is_apps_menu() ||
             (current_menu->name != NULL && (strcmp(current_menu->name, "Settings") == 0 ||
              strcmp(current_menu->name, "System") == 0)));
 }
@@ -915,18 +927,20 @@ static void calculate_button_geometry(Entry *entry, int buttons)
 {
     geo.num_buttons = buttons;
 
-    /* The home screen is a restrained TV-style shelf grid: four columns,
-       three rows. Submenus retain the original single-row layout. */
+    /* Dashboard is a single low-profile favourites shelf. Apps and Settings
+       use a four-column TV grid with generous gutters. */
     if (is_shelf_menu()) {
-        const int columns = 4;
-        const int tile_height = MIN(160, geo.screen_height / 6);
-        const int side_margin = geo.screen_width * 5 / 100;
-        const int max_tile_width = (geo.screen_width - 2 * side_margin - 72) / columns;
-        const int tile_width = MIN(tile_height * 185 / 100, max_tile_width);
-        const int row_pitch = tile_height + geo.font_height + config.title_padding + 54;
-        geo.x_margin = (geo.screen_width - (columns * tile_width + 72)) / 2;
-        geo.x_advance = tile_width + 24;
-        geo.y_margin = geo.screen_height * 12 / 100;
+        const bool dashboard = is_dashboard_menu();
+        const int columns = dashboard ? 5 : 4;
+        const int side_margin = geo.screen_width * 6 / 100;
+        const int gap = dashboard ? 18 : 28;
+        const int tile_height = dashboard ? MIN(112, geo.screen_height / 7) : MIN(142, geo.screen_height / 5);
+        const int max_tile_width = (geo.screen_width - 2 * side_margin - (columns - 1) * gap) / columns;
+        const int tile_width = dashboard ? max_tile_width : MIN(tile_height * 175 / 100, max_tile_width);
+        const int row_pitch = tile_height + geo.font_height + config.title_padding + (dashboard ? 22 : 34);
+        geo.x_margin = (geo.screen_width - (columns * tile_width + (columns - 1) * gap)) / 2;
+        geo.x_advance = tile_width + gap;
+        geo.y_margin = dashboard ? geo.screen_height * 69 / 100 : geo.screen_height * 17 / 100;
         if (config.highlight) {
             highlight->rect.w = tile_width + 2 * config.highlight_hpadding;
             highlight->rect.h = tile_height + 2 * config.highlight_vpadding;
@@ -984,6 +998,11 @@ static void render_buttons(Menu *menu)
 // A function to move the selection left when clicked by user
 static void move_left()
 {
+    /* The Apps catalogue is a separate screen: left always returns home. */
+    if (is_apps_menu()) {
+        load_back_menu(current_menu);
+        return;
+    }
     if (is_shelf_menu()) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
@@ -1036,6 +1055,11 @@ static void move_left()
 // A function to move the selection right when clicked by the user
 static void move_right()
 {
+    /* Right from Dashboard opens the complete application catalogue. */
+    if (is_dashboard_menu()) {
+        load_menu_by_name("Apps", true, true);
+        return;
+    }
     if (is_shelf_menu()) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
@@ -1166,18 +1190,20 @@ static void draw_screen()
         if (config.scroll_indicators && current_menu->page > 0)
             SDL_RenderCopyEx(renderer, scroll->texture, NULL, &scroll->rect_left, 0, NULL, SDL_FLIP_HORIZONTAL);
 
+        /* Dashboard-only status layer. The catalogue is intentionally clean:
+           no weather, clock, date or remote PIN over app tiles. */
+        if (is_dashboard_menu()) {
 #ifdef __unix__
-        if (weather_texture != NULL)
-            SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
-        if (remote_pin_texture != NULL)
-            SDL_RenderCopy(renderer, remote_pin_texture, NULL, &remote_pin_rect);
+            if (weather_texture != NULL)
+                SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
+            if (remote_pin_texture != NULL)
+                SDL_RenderCopy(renderer, remote_pin_texture, NULL, &remote_pin_rect);
 #endif
-
-        // Draw clock
-        if (config.clock_enabled) {
-            SDL_RenderCopy(renderer, clk->time_texture, NULL, &clk->time_rect);
-            if (config.clock_show_date)
-                SDL_RenderCopy(renderer, clk->date_texture, NULL, &clk->date_rect);
+            if (config.clock_enabled) {
+                SDL_RenderCopy(renderer, clk->time_texture, NULL, &clk->time_rect);
+                if (config.clock_show_date)
+                    SDL_RenderCopy(renderer, clk->date_texture, NULL, &clk->date_rect);
+            }
         }
 
         // Material 3 app surfaces: calm, rounded containers beneath each tile.
@@ -1194,8 +1220,8 @@ static void draw_screen()
             card_entry = card_entry->next;
         }
 
-        // Draw brand label and weather below it.
-        if (brand_texture != NULL)
+        // Keep branding on the Dashboard; Apps gets a clean canvas.
+        if (is_dashboard_menu() && brand_texture != NULL)
             SDL_RenderCopy(renderer, brand_texture, NULL, &brand_rect);
 
         // Draw highlight
