@@ -1050,9 +1050,9 @@ static int load_menu(Menu *menu, bool set_back_menu, bool reset_position)
     else
         current_entry = current_menu->last_selected_entry;
 
-    buttons = current_menu->num_entries - (current_menu->page)*config.max_buttons;
-    if (buttons > config.max_buttons)
-        buttons = config.max_buttons;
+    buttons = current_menu->num_entries - (current_menu->page)*menu_page_capacity(current_menu);
+    if (buttons > menu_page_capacity(current_menu))
+        buttons = menu_page_capacity(current_menu);
     
     // Recalculate the screen geometry
     calculate_button_geometry(current_menu->root_entry, (int) buttons);
@@ -1186,7 +1186,7 @@ static void move_left()
         return;
     }
     if (is_shelf_menu()) {
-        unsigned int index = current_menu->page * config.max_buttons +
+        unsigned int index = current_menu->page * menu_page_capacity(current_menu) +
                              current_menu->highlight_position;
         const unsigned int columns = is_dashboard_menu() ? 5 : 4;
         if (index % columns == 0 &&
@@ -1209,7 +1209,7 @@ static void move_left()
 
         // Load the previous page if there is a valid previous entry
         if (current_entry) {
-            buttons = config.max_buttons;
+            buttons = menu_page_capacity(current_menu);
             current_menu->root_entry = advance_entries(current_menu->root_entry, (int) buttons, DIRECTION_LEFT);
             current_menu->page--;
         }
@@ -1217,13 +1217,13 @@ static void move_left()
         // If the user has the wrap entries setting, select the last entry in the menu
         else {
             current_entry = advance_entries(current_menu->first_entry, (int) current_menu->num_entries - 1, DIRECTION_RIGHT);
-            unsigned int num_pages = DIV_ROUND_UP(current_menu->num_entries, config.max_buttons);
+            unsigned int num_pages = DIV_ROUND_UP(current_menu->num_entries, menu_page_capacity(current_menu));
             current_menu->root_entry = advance_entries(current_menu->root_entry,
-                (int) ((num_pages - 1 - current_menu->page) * config.max_buttons),
+                (int) ((num_pages - 1 - current_menu->page) * menu_page_capacity(current_menu)),
                 DIRECTION_RIGHT
             );
             current_menu->page = num_pages - 1;
-            buttons = current_menu->num_entries - current_menu->page * config.max_buttons;
+            buttons = current_menu->num_entries - current_menu->page * menu_page_capacity(current_menu);
         }
 
         calculate_button_geometry(current_menu->root_entry, (int) buttons);
