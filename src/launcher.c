@@ -1008,8 +1008,14 @@ static void execute_command(const char *command)
             execute_command(current_entry->cmd);
         else if (!strcmp(special_command, SCMD_HOME))
             load_menu(default_menu, false, true);
-        else if (!strcmp(special_command, SCMD_BACK))
-            load_back_menu(current_menu);
+        else if (!strcmp(special_command, SCMD_BACK)) {
+#ifdef __unix__
+            if (state.application_running)
+                start_process("wmctrl -c :ACTIVE:", false);
+            else
+#endif
+                load_back_menu(current_menu);
+        }
         else if (!strcmp(special_command, SCMD_QUIT))
             quit(EXIT_SUCCESS);
         else if (!strcmp(special_command, SCMD_SHUTDOWN))
@@ -1133,6 +1139,11 @@ static void poll_gamepad()
     int value_multiplier; // Handles positive or negative axis
     bool pressed;
     for (GamepadControl *i = gamepad_controls; i != NULL; i = i->next) {
+        // While an external application is active, only allow the Back mapping.
+        if (state.application_running && strcmp(i->cmd, SCMD_BACK) != 0) {
+            i->repeat = 0;
+            continue;
+        }
         pressed = false;
         for (Gamepad *gamepad = gamepads; gamepad != NULL; gamepad = gamepad->next) {
 
@@ -1310,8 +1321,8 @@ static void update_clock(bool block)
 
 static inline void pre_launch()
 {
-    if (gamepads != NULL)
-        disconnect_gamepad(-1, true, false);
+// Keep gamepad controllers open while external applications are active.
+// This allows the launcher to receive the configured Back button.
 
 // Initialize exit hotkey for Windows
 #ifdef _WIN32
@@ -1596,10 +1607,12 @@ int main(int argc, char *argv[])
             log_debug("Application finished");
         }
 
+        // Poll the gamepad even while an external app is active so Back can close it.
+        if (gamepads != NULL)
+            poll_gamepad();
+
         // Post-event loop updates
         if (!(state.application_running || state.application_launching)) {
-            if (gamepads != NULL)
-                poll_gamepad();
             if (config.background_mode == BACKGROUND_SLIDESHOW)
                 update_slideshow();
             if (config.screensaver_enabled)
