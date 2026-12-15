@@ -215,6 +215,7 @@ Geometry geo;
 Uint32 refresh_period;
 Uint32 delay_period;
 Uint32 repeat_period;
+static Uint32 menu_animation_started = 0;
 
 #ifdef __unix__
 static SDL_Thread *weather_thread = NULL;
@@ -849,6 +850,7 @@ static int load_menu(Menu *menu, bool set_back_menu, bool reset_position)
     Menu *previous_menu = current_menu;
 
     current_menu = menu;
+    menu_animation_started = SDL_GetTicks();
     log_debug("Loading menu '%s'", current_menu->name);
 
     // Return error if the menu doesn't contain entires
@@ -1099,11 +1101,27 @@ static void draw_screen()
         // Draw buttons
         Entry *entry = current_menu->root_entry;
         SDL_Texture *icon;
+        Uint32 animation_elapsed = SDL_GetTicks() - menu_animation_started;
         for (int i = 0; i < geo.num_buttons; i++) {
             icon = (entry->icon_selected != NULL && i == (int) current_menu->highlight_position) ? entry->icon_selected : entry->icon;
-            SDL_RenderCopy(renderer, icon, NULL, &entry->icon_rect);
-            if (config.titles_enabled)
+            Uint32 item_elapsed = animation_elapsed > (Uint32)(i * 42) ? animation_elapsed - (Uint32)(i * 42) : 0;
+            float progress = item_elapsed >= 260 ? 1.0f : (float)item_elapsed / 260.0f;
+            float eased = 1.0f - (1.0f - progress) * (1.0f - progress) * (1.0f - progress);
+            Uint8 alpha = (Uint8)(255.0f * eased);
+            float scale = 0.94f + 0.06f * eased;
+            SDL_Rect animated_icon = entry->icon_rect;
+            animated_icon.w = (int)(entry->icon_rect.w * scale);
+            animated_icon.h = (int)(entry->icon_rect.h * scale);
+            animated_icon.x += (entry->icon_rect.w - animated_icon.w) / 2;
+            animated_icon.y += (entry->icon_rect.h - animated_icon.h) / 2;
+            SDL_SetTextureAlphaMod(icon, alpha);
+            SDL_RenderCopy(renderer, icon, NULL, &animated_icon);
+            SDL_SetTextureAlphaMod(icon, 255);
+            if (config.titles_enabled) {
+                SDL_SetTextureAlphaMod(entry->title_texture, alpha);
                 SDL_RenderCopy(renderer, entry->title_texture, NULL, &entry->text_rect);
+                SDL_SetTextureAlphaMod(entry->title_texture, 255);
+            }
             entry = entry-> next;
         }
 
