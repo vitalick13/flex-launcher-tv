@@ -38,13 +38,14 @@ try:
 except StopIteration:
     raise SystemExit("Main menu section not found in config")
 end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-entries = [int(m.group(1)) for line in lines[start+1:end]
-           if (m := re.match(r"\s*Entry(\d+)\s*=", line))]
-n = max(entries, default=0) + 1
-safe_name = name.replace("\n", " ").strip()
-safe_url = url.strip()
-entry = f'Entry{n}={safe_name};{"/usr/share/flex-launcher/assets/icons/system.png"};chromium --kiosk --app="{safe_url}"\n'
-lines.insert(end, entry)
+entries = [line for line in lines[start+1:end] if re.match(r"\s*Entry\d+\s*=", line)]
+system_entry = next((line for line in entries if re.search(r";\s*:submenu\s+System\s*$", line)), None)
+entries = [line for line in entries if line != system_entry]
+n = len(entries) + 1
+entries.append(f'Entry{n}={name.strip()};/usr/share/flex-launcher/assets/icons/system.png;chromium --kiosk --app="{url.strip()}"\n')
+if system_entry:
+    entries.append(f'Entry{len(entries)+1}={system_entry.split("=",1)[1]}')
+lines[start+1:end] = entries
 with open(path, "w", encoding="utf-8") as f:
     f.writelines(lines)
 PY
