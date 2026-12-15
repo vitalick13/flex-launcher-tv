@@ -53,6 +53,12 @@ if main and system:
         rebuilt.append(f"Entry{len(rebuilt)+1}={system_tile}\n")
     lines[ms+1:me] = rebuilt
 
+    # Remove the old duplicate Wallpaper shortcut from Settings.
+    settings = bounds("Settings")
+    if settings:
+        st, en = settings
+        lines[st+1:en] = [line for line in lines[st+1:en] if ":wallpaper" not in line]
+
     # Insert missing actions at the top of System, preserving existing System entries.
     system = bounds("System")
     ss, se = system
