@@ -19,13 +19,37 @@ import time
 TITLE = "Flex TV Settings"
 ENV = dict(os.environ, LC_ALL="C")
 
+def _set_panels_hidden(hidden):
+    if not has("xfconf-query"):
+        return []
+    query = subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-lv"],
+                           text=True, capture_output=True, env=ENV, check=False)
+    saved = []
+    for line in query.stdout.splitlines():
+        match = re.match(r"^(/panels/panel-\\d+/autohide-behavior)\\s+\\(int\\)\\s*=\\s*(\\d+)", line)
+        if match:
+            path, value = match.groups()
+            saved.append((path, value))
+            if hidden:
+                subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-p", path, "-s", "2"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV, check=False)
+    return saved
+
+def _restore_panels(saved):
+    for path, value in saved:
+        subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-p", path, "-s", value],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV, check=False)
+
 def run(args, timeout=15, input_text=None):
+    saved = _set_panels_hidden(True) if args and os.path.basename(args[0]) == "zenity" else []
     try:
         p = subprocess.run(args, text=True, input=input_text, capture_output=True,
                            timeout=timeout, env=ENV, check=False)
         return p.returncode, p.stdout.strip(), p.stderr.strip()
     except (OSError, subprocess.TimeoutExpired) as e:
         return 127, "", str(e)
+    finally:
+        _restore_panels(saved)
 
 def has(name):
     return shutil.which(name) is not None
@@ -309,6 +333,28 @@ def audio_page():
             else:
                 run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"])
 
+def xfce_resolution_property(output):
+    if not has("xfconf-query"):
+        return None
+    _, listing, _ = run(["xfconf-query", "-c", "displays", "-lv"])
+    match = re.search(r"^(.*/" + re.escape(output) + r"/Resolution)\\s+\\(string\\)", listing, re.M)
+    return match.group(1) if match else None
+
+def set_persisted_resolution(prop, mode):
+    if not prop or not has("xfconf-query"):
+        return False
+    rc, _, _ = run(["xfconf-query", "-c", "displays", "-p", prop, "-s", mode])
+    return rc == 0
+
+def restore_display_mode(output, mode, prop):
+    if prop:
+        set_persisted_resolution(prop, mode)
+    run(["xrandr", "--output", output, "--mode", mode], timeout=20)
+
+def display_rollback_worker(output, mode, prop):
+    time.sleep(15)
+    restore_display_mode(output, mode, prop)
+
 def display_page():
     if not require("xrandr"):
         return
@@ -318,13 +364,13 @@ def display_page():
         current = None
         current_modes = {}
         for line in out.splitlines():
-            m = re.match(r"^(\S+)\s+connected(?:\s+primary)?(?:\s+(\d+x\d+\+\d+\+\d+))?", line)
+            m = re.match(r"^(\\S+)\\s+connected(?:\\s+primary)?(?:\\s+(\\d+x\\d+\\+\\d+\\+\\d+))?", line)
             if m:
                 current = m.group(1)
                 current_modes[current] = (m.group(2) or "").split("+", 1)[0]
                 rows.append((f"{current} · current {current_modes[current] or 'connected'}", "output:" + current))
             elif current and line.startswith("   "):
-                mode = re.match(r"\s+(\d+x\d+)\s+(.+)", line)
+                mode = re.match(r"\\s+(\\d+x\\d+)\\s+(.+)", line)
                 if mode:
                     rows.append((f"{current} · {mode.group(1)}", "mode:" + current + ":" + mode.group(1)))
         rows.append(("Back", "back"))
@@ -337,29 +383,39 @@ def display_page():
             if not previous:
                 info("Не удалось определить текущий режим. Изменение отменено ради безопасности.", True)
                 continue
-            if confirm(f"Switch {output} to {mode}? The previous mode will be restored automatically in 15 seconds unless you confirm the new image."):
-                rollback = subprocess.Popen(
-                    ["sh", "-c", 'sleep 15; exec xrandr --output "$1" --mode "$2"',
-                     "flex-display-rollback", output, previous],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    start_new_session=True
-                )
-                rc, _, err = run(["xrandr", "--output", output, "--mode", mode], timeout=15)
-                if rc != 0:
-                    try:
-                        os.killpg(rollback.pid, signal.SIGTERM)
-                    except ProcessLookupError:
-                        pass
-                    info("Не удалось сменить режим: " + (err or "xrandr error"), True)
-                    continue
-                keep = confirm("Оставить новое разрешение? Если нажать «Нет» или ничего не делать, прежний режим восстановится автоматически.")
-                if keep:
-                    try:
-                        os.killpg(rollback.pid, signal.SIGTERM)
-                    except ProcessLookupError:
-                        pass
-                else:
-                    rollback.wait(timeout=18)
+            prop = xfce_resolution_property(output)
+            if not confirm(f"Switch {output} to {mode}? The previous mode will be restored automatically in 15 seconds unless you confirm the new image."):
+                continue
+            # Keep XFCE's saved display profile in sync with RandR, otherwise
+            # xfsettingsd may immediately re-apply the previous resolution.
+            if prop:
+                set_persisted_resolution(prop, mode)
+            rollback = subprocess.Popen(
+                [sys.executable, __file__, "_restore-display", output, previous, prop or ""],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, start_new_session=True
+            )
+            rc, _, err = run(["xrandr", "--output", output, "--mode", mode], timeout=20)
+            if rc != 0:
+                try:
+                    os.killpg(rollback.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                if prop:
+                    set_persisted_resolution(prop, previous)
+                info("Не удалось сменить режим: " + (err or "xrandr error"), True)
+                continue
+            time.sleep(1.0)
+            keep = confirm("Оставить новое разрешение? Если нажать «Нет» или ничего не делать, прежний режим восстановится автоматически.")
+            if keep:
+                try:
+                    os.killpg(rollback.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                if prop:
+                    set_persisted_resolution(prop, mode)
+            else:
+                rollback.wait(timeout=18)
 
 def brightness_page():
     """Software gamma dimming; never presented as hardware backlight control."""
@@ -436,6 +492,9 @@ def quick_settings_page():
             audio_page()
 
 def main():
+    if len(sys.argv) == 5 and sys.argv[1] == "_restore-display":
+        display_rollback_worker(sys.argv[2], sys.argv[3], sys.argv[4] or None)
+        return
     if len(sys.argv) > 1:
         pages = {"network": network_page, "bluetooth": bluetooth_page,
                  "audio": audio_page, "display": display_page, "quick": quick_settings_page}
