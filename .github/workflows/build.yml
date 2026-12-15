@@ -35,6 +35,62 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate launcher config migration
+        run: |
+          bash -n scripts/start-flex-launcher.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys, tempfile
+          source = Path("scripts/start-flex-launcher.sh").read_text()
+          match = re.search(r'python3 - "\\$USER_CONFIG" <<\'PY\'\\n(.*?)\\nPY', source, re.S)
+          if not match:
+              raise SystemExit("Could not locate embedded config migration")
+          migration = match.group(1)
+          compile(migration, "start-flex-launcher-migration", "exec")
+          fixture = """[Main]
+          Entry1=YouTube;youtube.svg;run-youtube
+          Entry2=Kinopoisk;kino.svg;run-kino
+          Entry3=Spotify;spotify.svg;run-spotify
+          Entry4=ChatGPT;chatgpt.svg;run-chatgpt
+          Entry5=Telegram;telegram.svg;run-telegram
+          Entry6=AirPlay;airplay.svg;airplay-control.py toggle
+          Entry7=System;system.svg;:submenu System
+          [System]
+          Entry1=Settings;settings.svg;:submenu Settings
+          Entry2=Quick Settings;settings.svg;system-settings.py quick
+          Entry3=Recent Apps;settings.svg;recent-apps.py
+          Entry4=Show desktop;desktop.svg;:desktop
+          Entry5=Shutdown;power.svg;:shutdown
+          [Settings]
+          Entry1=Network & Wi-Fi;settings.svg;system-settings.py network
+          Entry2=Bluetooth;settings.svg;system-settings.py bluetooth
+          Entry3=Check updates;settings.svg;update-manager.py check
+          Entry4=Download updates;settings.svg;update-manager.py download
+          Entry5=Wallpaper;wallpaper.svg;:wallpaper
+          Entry6=Add Website;add.svg;add-website.sh
+          Entry7=Manage Websites;manage.svg;manage-websites.sh
+          Entry8=Weather location;settings.svg;set-weather-location.sh
+          Entry9=Back;back.svg;:back
+          [Background]
+          Image=/home/test/wallpaper.jpg
+          """
+          with tempfile.TemporaryDirectory() as directory:
+              config = Path(directory) / "config.ini"
+              config.write_text(fixture)
+              subprocess.run([sys.executable, "-c", migration, str(config)], check=True)
+              result = config.read_text()
+              sections = re.split(r"(?m)^\\[([^]]+)\\]\\s*$", result)
+              data = {sections[i]: sections[i+1] for i in range(1, len(sections), 2)}
+              assert len(re.findall(r"(?m)^Entry\\d+=", data["Main"])) == 5
+              assert "airplay-control.py" not in data["Main"]
+              assert len(re.findall(r"(?m)^Entry\\d+=", data["Apps"])) == 5
+              for token in ("Quick Settings", "Recent Apps", "Show desktop", "AirPlay"):
+                  assert token in data["Settings"], token
+              assert "system-settings.py network" not in data["Settings"]
+              assert "system-settings.py quick" not in data["System"]
+              assert "/home/test/wallpaper.jpg" in data["Background"]
+          print("TV 3.1 config migration test passed")
+          PY
       - name: Install build dependencies
         run: |
           apt-get update
