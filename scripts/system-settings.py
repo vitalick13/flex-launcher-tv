@@ -248,7 +248,8 @@ def microphone_level_test():
         return
     finally:
         if process is not None:
-            process.terminate()
+            if process.poll() is None:
+                process.terminate()
             try:
                 process.wait(timeout=2)
             except subprocess.TimeoutExpired:
