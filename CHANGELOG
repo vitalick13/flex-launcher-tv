@@ -1,4 +1,7 @@
 ## v3.2.1 (2026-12-15)
+- Prefer the refreshed 600-icon offline brand SVG pack over legacy built-in icons for recognized services, including YouTube, Telegram, X, ChatGPT/OpenAI, Spotify, and other mapped sites.
+- Refresh existing user-config website/app entries at launcher startup without replacing custom icons for unknown sites.
+- Point the default app tiles directly at the offline brand pack.
 - Flex Remote now switches exclusively between the touchpad and a physical-remote-style D-pad with four raised directional buttons and a circular OK key.
 - Remove unused media transport controls from the remote interface.
 - Detect touchpad swipes as soon as the gesture crosses its threshold, sending one directional key while Flex Launcher is active; retain pointer movement in other applications.
