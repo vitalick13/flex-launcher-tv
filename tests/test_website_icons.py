@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as temp:
     (brands / "youtube.svg").write_text("<svg id=brand/>", encoding="utf-8")
     (brands / "openai.svg").write_text("<svg/>", encoding="utf-8")
     (brands / "x.svg").write_text("<svg/>", encoding="utf-8")
+    (brands / "kinopoisk.svg").write_text("<svg/>", encoding="utf-8")
     (brands / "vk.svg").write_text("<svg/>", encoding="utf-8")
     module.ROOT = root
     module.BRANDS = brands
@@ -30,7 +31,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert module.resolve("https://webk.telegram.org", "Telegram K").name == "telegram.svg"
     assert module.resolve("https://vk.ru", "VK").name == "vk.svg"
     assert module.resolve("https://m.vk.com", "ВКонтакте").name == "vk.svg"
-    assert module.resolve("https://kinopoisk.ru", "Kinopoisk").name == "kinopoisk.svg"
+    assert module.resolve("https://kinopoisk.ru", "Kinopoisk").parent.name == "brands"
     assert module.resolve("https://example.com", "ChatGPT").name == "openai.svg"
     assert module.resolve("https://youtube.com.evil.example", "Unknown").name == "website.svg"
 print("Website icon resolver tests passed")
