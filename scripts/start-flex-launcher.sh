@@ -148,8 +148,8 @@ if main and system:
     # User-customized values are deliberately left untouched.
     theme_updates = {
         "Background": {
-            "Color": ("#0B111E", "#141218"),
-            "OverlayColor": ("#120814", "#141218"),
+            "Color": ("#0B111E", "#08090D"),
+            "OverlayColor": ("#120814", "#08090D"),
         },
         "Layout": {"VCenter": ("78%", "74%"), "MaxButtons": ("6", "12")},
         "Titles": {
@@ -163,9 +163,9 @@ if main and system:
             "Font": ("SourceSansPro-Regular.ttf", "Inter-Regular.ttf"),
         },
         "Highlight": {
-            "FillColor": ("#B83D78", "#D0BCFF"),
-            "FillOpacity": ("32%", "26%"),
-            "OutlineColor": ("#E88CB7", "#D0BCFF"),
+            "FillColor": ("#B83D78", "#0A84FF"),
+            "FillOpacity": ("32%", "22%"),
+            "OutlineColor": ("#E88CB7", "#0A84FF"),
         },
     }
     for section_name, settings in theme_updates.items():
