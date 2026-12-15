@@ -22,6 +22,7 @@
 static void init_sdl(void);
 static void init_sdl_image(void);
 static void create_window(void);
+static void create_vignette(void);
 static void init_sdl_ttf(void);
 static int load_menu(Menu *menu, bool set_back_menu, bool reset_position);
 static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool reset_position);
@@ -272,6 +273,7 @@ static void create_window()
 
     // Set background color
     set_draw_color();
+    create_vignette();
 
 #ifdef _WIN32
     SDL_VERSION(&wm_info.version);
@@ -351,6 +353,10 @@ static void cleanup()
 #endif
 
     // Destroy renderer and window
+    if (vignette_texture != NULL) {
+        SDL_DestroyTexture(vignette_texture);
+        vignette_texture = NULL;
+    }
     if (renderer != NULL) {
         SDL_DestroyRenderer(renderer);
         renderer = NULL;
@@ -791,6 +797,10 @@ static void draw_screen()
         // Draw background overlay
         if (config.background_overlay)
             SDL_RenderCopy(renderer, background_overlay, NULL, NULL);
+
+        // Apply subtle vignette over the wallpaper, beneath all launcher text and icons.
+        if (vignette_texture != NULL)
+            SDL_RenderCopy(renderer, vignette_texture, NULL, NULL);
 
         // Draw scroll indicators
         if (config.scroll_indicators &&
