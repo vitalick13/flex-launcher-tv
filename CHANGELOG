@@ -1,4 +1,9 @@
-## v3.2.0 (in development)
+## v3.2.1 (2026-12-15)
+- Flex Remote now switches exclusively between the touchpad and a physical-remote-style D-pad with four raised directional buttons and a circular OK key.
+- Remove unused media transport controls from the remote interface.
+- Detect touchpad swipes as soon as the gesture crosses its threshold, sending one directional key while Flex Launcher is active; retain pointer movement in other applications.
+
+## v3.2.0
 - Added a safe 60 Hz fallback when SDL/X11 reports an unavailable display refresh rate, preventing a startup divide-by-zero crash on some HDMI/projector setups.
 - Flex Remote: switchable touchpad and cross-shaped D-pad layouts, with a central Enter button.
 - Remote arrow keys are sent to the focused application and no longer activate Flex Launcher.
