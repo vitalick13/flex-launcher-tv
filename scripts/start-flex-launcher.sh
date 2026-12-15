@@ -75,7 +75,17 @@ if main and system:
     for label, command in desired:
         if not any(command in line for line in system_entries):
             system_entries.append(f"Entry{len(system_entries)+1}={label};/usr/share/flex-launcher/assets/icons/system.png;{command}\n")
-    normalized = [f"Entry{i}={line.split('=',1)[1].strip()}\n" for i,line in enumerate(system_entries,1)]
+    # Renumber only actual menu entries. Keep blank lines and comments intact:
+    # older user configs may contain section notes or non-Entry directives.
+    normalized = []
+    entry_number = 1
+    for line in system_entries:
+        if re.match(r"^\s*Entry\d+\s*=", line):
+            value = line.split("=", 1)[1].strip()
+            normalized.append(f"Entry{entry_number}={value}\n")
+            entry_number += 1
+        else:
+            normalized.append(line)
     lines[ss+1:se] = normalized
 
     # Refresh action icons in existing per-user configs without overwriting
