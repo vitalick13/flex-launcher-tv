@@ -120,7 +120,9 @@ Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.
 Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
 Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
 Entry5=Telegram;@ICONS_PREFIX@telegram.svg;chromium --kiosk --app="https://web.telegram.org"
-Entry6=System;@ICONS_PREFIX@system.png;:submenu System
+Entry6=Wallpaper;@ICONS_PREFIX@system.png;:wallpaper
+Entry7=Add website;@ICONS_PREFIX@system.png;:fork /usr/share/flex-launcher/scripts/add-website.sh
+Entry8=System;@ICONS_PREFIX@system.png;:submenu System
 
 [System]
 Entry1=Settings;@ICONS_PREFIX@system.png;:submenu Settings
