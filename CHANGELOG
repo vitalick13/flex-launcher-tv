@@ -1,3 +1,9 @@
+## v3.2.0 (in development)
+- Flex Remote: switchable touchpad and D-pad layouts, with a central Enter button.
+- Remote arrow keys now go to the currently focused application instead of activating Flex Launcher.
+- Touchpad swipes navigate the launcher only while it is active; a tap selects the focused tile.
+- Atmosphere and personalization work is planned for this release: wallpaper-derived accent palette, optional secondary label color, ambient screensaver, slideshow controls and music playback widget.
+
 ## v3.1.4 (2026-12-15)
 - Rework Dashboard status header: remove duplicate branding and separate clock/date from weather and remote PIN.
 - Move the Dashboard favourites shelf lower and center the Apps/Settings 4×3 grid with wider tiles sized for 1280×720.
