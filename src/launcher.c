@@ -193,14 +193,8 @@ static SDL_Renderer *app_overlay_renderer = NULL;
 static bool app_overlay_visible = false;
 static Uint32 app_overlay_deadline = 0;
 static Uint32 app_overlay_slide_started = 0;
-static AppOverlayWindow app_overlay_windows[APP_OVERLAY_MAX_WINDOWS];
-static int app_overlay_window_count = 0;
-static unsigned long app_overlay_active_id = 0;
-static SDL_Rect app_overlay_tab_rects[APP_OVERLAY_MAX_WINDOWS];
-static int app_overlay_visible_tabs = 0;
-static int app_overlay_width = 0;
+static int app_overlay_width = 76;
 static int app_overlay_height = 64;
-static Uint32 app_overlay_last_scan = 0;
 #endif
 Menu *default_menu                    = NULL;
 Menu *current_menu                    = NULL;
@@ -233,6 +227,8 @@ static SDL_atomic_t weather_ready;
 static char weather_result[256] = "";
 static SDL_Texture *weather_texture = NULL;
 static SDL_Rect weather_rect = { 48, 68, 0, 0 };
+static SDL_Texture *remote_pin_texture = NULL;
+static SDL_Rect remote_pin_rect = { 48, 102, 0, 0 };
 static Uint32 weather_last_update = 0;
 #endif
 
@@ -390,89 +386,44 @@ static void create_brand_label(void)
     SDL_FreeSurface(surface);
     if (brand_texture != NULL)
         SDL_SetTextureBlendMode(brand_texture, SDL_BLENDMODE_BLEND);
+
+#ifdef __unix__
+    const char *home = getenv("HOME");
+    if (home != NULL) {
+        char pin_path[MAX_PATH_CHARS + 1];
+        if (snprintf(pin_path, sizeof(pin_path), "%s/.config/flex-launcher/remote.pin", home) < (int)sizeof(pin_path)) {
+            FILE *pin_file = fopen(pin_path, "r");
+            if (pin_file != NULL) {
+                char pin[16] = {0};
+                if (fgets(pin, sizeof(pin), pin_file) != NULL) {
+                    pin[strcspn(pin, "\r\n")] = '\0';
+                    if (strlen(pin) == 6) {
+                        char label[64];
+                        snprintf(label, sizeof(label), "REMOTE  ·  PIN %s", pin);
+                        SDL_Color pin_color = { 208, 188, 255, 245 };
+                        SDL_Surface *pin_surface = TTF_RenderUTF8_Blended(title_info.font, label, pin_color);
+                        if (pin_surface != NULL) {
+                            remote_pin_texture = SDL_CreateTextureFromSurface(renderer, pin_surface);
+                            remote_pin_rect.w = pin_surface->w;
+                            remote_pin_rect.h = pin_surface->h;
+                            SDL_FreeSurface(pin_surface);
+                            if (remote_pin_texture != NULL)
+                                SDL_SetTextureBlendMode(remote_pin_texture, SDL_BLENDMODE_BLEND);
+                        }
+                    }
+                }
+                fclose(pin_file);
+            }
+        }
+    }
+#endif
 }
 
 #ifdef __unix__
-/* Top-edge application switcher: enumerate X11 windows and expose
-   compact tabs without stealing keyboard focus from the active application. */
-static void scan_app_overlay_windows(void)
-{
-    FILE *pipe = popen("wmctrl -l 2>/dev/null", "r");
-    if (pipe == NULL)
-        return;
-
-    app_overlay_window_count = 0;
-    char line[512];
-    while (fgets(line, sizeof(line), pipe) != NULL &&
-           app_overlay_window_count < APP_OVERLAY_MAX_WINDOWS) {
-        unsigned long id = 0;
-        int desktop = 0, offset = 0;
-        char host[128] = "";
-        if (sscanf(line, "%lx %d %127s %n", &id, &desktop, host, &offset) < 3 || offset <= 0)
-            continue;
-        char *title = line + offset;
-        title[strcspn(title, "\r\n")] = '\0';
-        if (strstr(title, "Flex Launcher App Switcher") != NULL || title[0] == '\0')
-            continue;
-        app_overlay_windows[app_overlay_window_count].id = id;
-        snprintf(app_overlay_windows[app_overlay_window_count].title,
-                 sizeof(app_overlay_windows[app_overlay_window_count].title), "%s", title);
-        app_overlay_window_count++;
-    }
-    pclose(pipe);
-
-    app_overlay_active_id = 0;
-    pipe = popen("xprop -root _NET_ACTIVE_WINDOW 2>/dev/null", "r");
-    if (pipe != NULL) {
-        if (fgets(line, sizeof(line), pipe) != NULL) {
-            char *hex = strstr(line, "0x");
-            if (hex != NULL)
-                app_overlay_active_id = strtoul(hex, NULL, 16);
-        }
-        pclose(pipe);
-    }
-}
-
-static void draw_app_overlay_label(const char *label, int x, int y, int max_width,
-                                   SDL_Color color)
-{
-    if (title_info.font == NULL || label == NULL || label[0] == '\0')
-        return;
-
-    char clipped[160];
-    snprintf(clipped, sizeof(clipped), "%s", label);
-    int text_width = 0, text_height = 0;
-    while (clipped[0] != '\0' &&
-           (TTF_SizeUTF8(title_info.font, clipped, &text_width, &text_height) != 0 ||
-            text_width > max_width)) {
-        size_t length = strlen(clipped);
-        do {
-            if (length == 0) break;
-            length--;
-        } while (length > 0 && (((unsigned char)clipped[length] & 0xC0) == 0x80));
-        clipped[length] = '\0';
-    }
-    if (clipped[0] == '\0')
-        return;
-
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(title_info.font, clipped, color);
-    if (surface == NULL)
-        return;
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(app_overlay_renderer, surface);
-    if (texture != NULL) {
-        SDL_Rect target = { x, y, surface->w, surface->h };
-        SDL_RenderCopy(app_overlay_renderer, texture, NULL, &target);
-        SDL_DestroyTexture(texture);
-    }
-    SDL_FreeSurface(surface);
-}
-
+/* Minimal top-edge close control. The desktop pointer is shown only while
+   this panel is visible; no desktop/taskbar windows are enumerated. */
 static void create_app_overlay(void)
 {
-    app_overlay_width = geo.screen_width - 24;
-    if (app_overlay_width > 900) app_overlay_width = 900;
-    if (app_overlay_width < 360) app_overlay_width = geo.screen_width - 8;
-
     app_overlay_window = SDL_CreateWindow(
         "Flex Launcher App Switcher",
         (geo.screen_width - app_overlay_width) / 2, 0,
@@ -481,7 +432,7 @@ static void create_app_overlay(void)
         SDL_WINDOW_SKIP_TASKBAR | SDL_WINDOW_TOOLTIP | SDL_WINDOW_HIDDEN
     );
     if (app_overlay_window == NULL) {
-        log_error("Could not create application switcher: %s", SDL_GetError());
+        log_error("Could not create application close control: %s", SDL_GetError());
         return;
     }
 
@@ -489,7 +440,7 @@ static void create_app_overlay(void)
     if (app_overlay_renderer == NULL)
         app_overlay_renderer = SDL_CreateRenderer(app_overlay_window, -1, SDL_RENDERER_SOFTWARE);
     if (app_overlay_renderer == NULL) {
-        log_error("Could not create application switcher renderer: %s", SDL_GetError());
+        log_error("Could not create application close control renderer: %s", SDL_GetError());
         SDL_DestroyWindow(app_overlay_window);
         app_overlay_window = NULL;
         return;
@@ -508,6 +459,7 @@ static void update_app_overlay(void)
             SDL_HideWindow(app_overlay_window);
             app_overlay_visible = false;
         }
+        SDL_ShowCursor(SDL_DISABLE);
         return;
     }
 
@@ -524,7 +476,6 @@ static void update_app_overlay(void)
             SDL_ShowWindow(app_overlay_window);
             app_overlay_visible = true;
             app_overlay_slide_started = SDL_GetTicks();
-            app_overlay_last_scan = 0;
         }
     } else if (over_panel) {
         app_overlay_deadline = SDL_GetTicks() + 700;
@@ -534,70 +485,27 @@ static void update_app_overlay(void)
         app_overlay_visible = false;
     }
 
-    if (!app_overlay_visible)
+    if (!app_overlay_visible) {
+        SDL_ShowCursor(SDL_DISABLE);
         return;
-
-    if (SDL_GetTicks() - app_overlay_last_scan >= 350) {
-        scan_app_overlay_windows();
-        app_overlay_last_scan = SDL_GetTicks();
     }
 
-    Uint32 slide_elapsed = SDL_GetTicks() - app_overlay_slide_started;
-    float slide_progress = slide_elapsed >= 190 ? 1.0f : (float)slide_elapsed / 190.0f;
-    int slide_y = -app_overlay_height + (int)(app_overlay_height * slide_progress + 0.5f);
+    SDL_ShowCursor(SDL_ENABLE);
+    Uint32 elapsed = SDL_GetTicks() - app_overlay_slide_started;
+    float t = elapsed >= 220 ? 1.0f : (float)elapsed / 220.0f;
+    float eased = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+    int slide_y = -app_overlay_height + (int)(app_overlay_height * eased + 0.5f);
     SDL_SetWindowPosition(app_overlay_window, panel_x, slide_y);
 
-    SDL_SetRenderDrawColor(app_overlay_renderer, 19, 21, 27, 247);
+    SDL_SetRenderDrawColor(app_overlay_renderer, 33, 31, 38, 250);
     SDL_RenderClear(app_overlay_renderer);
 
-    const int close_width = 48;
-    const int left = 12;
-    const int tab_gap = 7;
-    const int tabs_area = app_overlay_width - left - close_width - 18;
-    int tab_count = app_overlay_window_count;
-    int max_tabs = (tabs_area + tab_gap) / 116;
-    if (max_tabs < 1) max_tabs = 1;
-    if (tab_count > max_tabs) tab_count = max_tabs;
-    app_overlay_visible_tabs = tab_count;
-    int tab_width = (tabs_area - (tab_count > 0 ? (tab_count - 1) * tab_gap : 0)) /
-                    (tab_count > 0 ? tab_count : 1);
-    if (tab_width > 174) tab_width = 174;
-
-    SDL_Color white = { 242, 244, 248, 255 };
-    SDL_Color muted = { 170, 178, 191, 255 };
-    for (int i = 0; i < tab_count; i++) {
-        int x = left + i * (tab_width + tab_gap);
-        SDL_Rect tab = { x, 9, tab_width, 46 };
-        app_overlay_tab_rects[i] = tab;
-        bool active = app_overlay_windows[i].id == app_overlay_active_id;
-        SDL_SetRenderDrawColor(app_overlay_renderer,
-                               active ? 63 : 42, active ? 91 : 46,
-                               active ? 126 : 55, 255);
-        SDL_RenderFillRect(app_overlay_renderer, &tab);
-        SDL_SetRenderDrawColor(app_overlay_renderer,
-                               active ? 104 : 74, active ? 157 : 79,
-                               active ? 220 : 91, 255);
-        SDL_Rect indicator = { x + 8, 18, 4, 27 };
-        SDL_RenderFillRect(app_overlay_renderer, &indicator);
-        draw_app_overlay_label(app_overlay_windows[i].title,
-                               x + 20, 23, tab_width - 28,
-                               active ? white : muted);
-    }
-
-    if (app_overlay_window_count > tab_count && tab_count < APP_OVERLAY_MAX_WINDOWS) {
-        char more[24];
-        snprintf(more, sizeof(more), "+%d", app_overlay_window_count - tab_count);
-        draw_app_overlay_label(more, left + tab_count * (tab_width + tab_gap),
-                               23, 36, muted);
-    }
-
-    int close_x = app_overlay_width - close_width - 10;
-    SDL_Rect close_button = { close_x, 9, close_width, 46 };
+    SDL_Rect close_button = { 14, 9, 48, 46 };
     SDL_SetRenderDrawColor(app_overlay_renderer, 166, 48, 57, 255);
     SDL_RenderFillRect(app_overlay_renderer, &close_button);
     SDL_SetRenderDrawColor(app_overlay_renderer, 255, 255, 255, 255);
-    SDL_RenderDrawLine(app_overlay_renderer, close_x + 16, 22, close_x + 32, 42);
-    SDL_RenderDrawLine(app_overlay_renderer, close_x + 32, 22, close_x + 16, 42);
+    SDL_RenderDrawLine(app_overlay_renderer, 29, 21, 47, 43);
+    SDL_RenderDrawLine(app_overlay_renderer, 47, 21, 29, 43);
     SDL_RenderPresent(app_overlay_renderer);
 }
 
@@ -682,6 +590,8 @@ static void cleanup()
         SDL_WaitThread(weather_thread, NULL);
     if (weather_texture != NULL)
         SDL_DestroyTexture(weather_texture);
+    if (remote_pin_texture != NULL)
+        SDL_DestroyTexture(remote_pin_texture);
 #endif
 
     // Destroy the auxiliary application control window before SDL shuts down.
@@ -1154,6 +1064,8 @@ static void draw_screen()
 #ifdef __unix__
         if (weather_texture != NULL)
             SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
+        if (remote_pin_texture != NULL)
+            SDL_RenderCopy(renderer, remote_pin_texture, NULL, &remote_pin_rect);
 #endif
 
         // Draw clock
@@ -1387,8 +1299,20 @@ static void execute_command(const char *command)
         }
         else if (!strcmp(special_command, SCMD_QUIT))
             quit(EXIT_SUCCESS);
-        else if (!strcmp(special_command, SCMD_SHUTDOWN))
-            scmd_shutdown();
+        else if (!strcmp(special_command, SCMD_SHUTDOWN)) {
+            const SDL_MessageBoxButtonData buttons[] = {
+                { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Cancel" },
+                { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Shut down" }
+            };
+            const SDL_MessageBoxData message = {
+                SDL_MESSAGEBOX_WARNING, window, "Confirm shutdown",
+                "The computer will shut down. Save your work first.",
+                SDL_arraysize(buttons), buttons, NULL
+            };
+            int selected = 0;
+            if (SDL_ShowMessageBox(&message, &selected) == 0 && selected == 1)
+                scmd_shutdown();
+        }
         else if (!strcmp(special_command, SCMD_RESTART))
             scmd_restart();
         else if (!strcmp(special_command, SCMD_SLEEP))
@@ -1915,30 +1839,13 @@ int main(int argc, char *argv[])
 #ifdef __unix__
                     if (app_overlay_window != NULL &&
                         event.button.windowID == SDL_GetWindowID(app_overlay_window)) {
-                        if (event.button.button == SDL_BUTTON_LEFT) {
-                            int click_x = event.button.x;
-                            int click_y = event.button.y;
-                            int close_x = app_overlay_width - 58;
-                            if (click_y >= 9 && click_y <= 55 &&
-                                click_x >= close_x && click_x <= close_x + 48) {
-                                SDL_HideWindow(app_overlay_window);
-                                app_overlay_visible = false;
-                                start_process("wmctrl -c :ACTIVE:", false);
-                            } else if (click_y >= 9 && click_y <= 55) {
-                                for (int i = 0; i < app_overlay_visible_tabs; i++) {
-                                    SDL_Rect tab = app_overlay_tab_rects[i];
-                                    if (click_x >= tab.x && click_x < tab.x + tab.w &&
-                                        click_y >= tab.y && click_y < tab.y + tab.h) {
-                                        char command[64];
-                                        snprintf(command, sizeof(command),
-                                                 "wmctrl -ia 0x%lx", app_overlay_windows[i].id);
-                                        start_process(command, false);
-                                        SDL_HideWindow(app_overlay_window);
-                                        app_overlay_visible = false;
-                                        break;
-                                    }
-                                }
-                            }
+                        if (event.button.button == SDL_BUTTON_LEFT &&
+                            event.button.x >= 14 && event.button.x <= 62 &&
+                            event.button.y >= 9 && event.button.y <= 55) {
+                            SDL_HideWindow(app_overlay_window);
+                            app_overlay_visible = false;
+                            SDL_ShowCursor(SDL_DISABLE);
+                            start_process("wmctrl -c :ACTIVE:", false);
                         }
                         break;
                     }
