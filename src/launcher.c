@@ -430,8 +430,10 @@ static void update_wallpaper_palette(const char *path)
         for (int x = 0; x < surface->w; x += step_x) {
             Uint8 red, green, blue, alpha;
             SDL_GetRGBA(row[x], surface->format, &red, &green, &blue, &alpha);
-            const Uint8 maximum = MAX(red, MAX(green, blue));
-            const Uint8 minimum = MIN(red, MIN(green, blue));
+            const Uint8 maximum = red > green ? (red > blue ? red : blue)
+                                             : (green > blue ? green : blue);
+            const Uint8 minimum = red < green ? (red < blue ? red : blue)
+                                             : (green < blue ? green : blue);
             if (alpha < 180 || maximum < 42 || maximum - minimum < 26 || minimum > 232)
                 continue;
             const unsigned int bin = ((unsigned int)(red >> 4) << 8) |
