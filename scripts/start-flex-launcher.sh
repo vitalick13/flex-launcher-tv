@@ -35,7 +35,7 @@ if main and system:
     moved = []
     kept = []
     for line in main_entries:
-        if re.match(r"\s*Entry\d+\s*=.*;\s*(?::wallpaper|:fork /usr/share/flex-launcher/scripts/(?:add|manage)-website\.sh)", line, re.I):
+        if re.match(r"\s*Entry\d+\s*=.*;\s*(?::wallpaper|:fork /usr/share/flex-launcher/scripts/(?:add-website|manage-websites)\.sh)", line, re.I):
             moved.append(line.split("=", 1)[1].strip())
         else:
             kept.append(line)
@@ -52,6 +52,8 @@ if main and system:
     # Rebuild main menu in order, always keeping System as its final tile.
     system_tile = next((line.split("=",1)[1].strip() for line in kept if re.search(r";\s*:submenu\s+System\s*$", line)), None)
     kept = [line for line in kept if not re.search(r";\s*:submenu\s+System\s*$", line)]
+    if system_tile is None:
+        system_tile = "System;/usr/share/flex-launcher/assets/icons/system.svg;:submenu System"
     rebuilt = [f"Entry{i}={line.split('=',1)[1].strip()}\n" for i,line in enumerate(kept,1)]
     if system_tile:
         rebuilt.append(f"Entry{len(rebuilt)+1}={system_tile}\n")
