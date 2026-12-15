@@ -84,4 +84,4 @@ Flex Launcher is a lightweight SDL launcher rather than a complete Android TV sh
 - [Compilation Guide](docs/compilation.md)
 
 ## Credits
-Flex Launcher is made possible by SDL, SDL_image, SDL_ttf, Nanosvg, inih and Numix icons.
+Flex Launcher is made possible by SDL, SDL_image, SDL_ttf, NanoSVG, inih, Numix icons and Google Material Symbols Rounded (Apache License 2.0).
