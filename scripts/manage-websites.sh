@@ -53,7 +53,7 @@ def read_entries():
         if not url_match or title.casefold() in BUILTIN_NAMES:
             continue
         url = url_match.group(0).rstrip("),;")
-        entries.append({"id": ident, "title": title, "url": url, "line": index})
+        entries.append({"id": ident, "title": title, "url": url, "command": command, "line": index})
     return lines, (start, end), entries
 
 
@@ -132,8 +132,9 @@ def main():
         if any(ch in name + url for ch in ";|[]\"\\\r\n\t"):
             dialog(["--error", "--text=Убери из названия и адреса ; | [ ] кавычки и переносы строк."])
             return
+        updated_command = URL_RE.sub(url, item["command"], count=1)
         lines[item["line"]] = (
-            f'Entry{item["id"]}={name.strip()};{ICON};chromium --kiosk --app="{url}"\n'
+            f'Entry{item["id"]}={name.strip()};{ICON};{updated_command}\n'
         )
     else:
         result = subprocess.run(
