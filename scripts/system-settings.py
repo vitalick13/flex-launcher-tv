@@ -273,6 +273,30 @@ def display_page():
                 else:
                     rollback.wait(timeout=18)
 
+def brightness_page():
+    """Software gamma dimming; never presented as hardware backlight control."""
+    if not require("xrandr"):
+        return
+    _, output, _ = run(["xrandr", "--query"])
+    outputs = re.findall(r"^(\\S+) connected", output, re.M)
+    if not outputs:
+        info("Подключённые дисплеи не найдены.", True)
+        return
+    selected = choose("Software dimming · choose display",
+                      [(name, name) for name in outputs])
+    if not selected:
+        return
+    if not has("zenity"):
+        info("Для настройки яркости требуется zenity.", True)
+        return
+    rc, value, _ = run(["zenity", "--scale", "--title=Software dimming",
+                        "--width=520", "--text=Gamma dimming (not hardware backlight)",
+                        "--min-value=35", "--max-value=100", "--value=85",
+                        "--step=5"], timeout=120)
+    if rc == 0 and value.isdigit():
+        level = max(35, min(100, int(value)))
+        run(["xrandr", "--output", selected, "--brightness", f"{level / 100:.2f}"])
+
 def quick_settings_page():
     """Compact quick controls; only exposes controls backed by detected tools."""
     while True:
@@ -295,6 +319,7 @@ def quick_settings_page():
         rows += [("Network settings…", "network"),
                  ("Audio settings…", "audio_page"),
                  ("Display settings…", "display"),
+                 ("Software dimming (gamma)…", "brightness"),
                  ("Close", "back")]
         action = choose("Quick Settings", rows)
         if action in (None, "back"):
@@ -317,6 +342,8 @@ def quick_settings_page():
             audio_page()
         elif action == "display":
             display_page()
+        elif action == "brightness":
+            brightness_page()
         elif action == "audio":
             audio_page()
 
