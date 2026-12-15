@@ -984,8 +984,7 @@ static void render_buttons(Menu *menu)
 // A function to move the selection left when clicked by user
 static void move_left()
 {
-    if (current_menu == default_menu ||
-        (current_menu != NULL && strcmp(current_menu->name, "Settings") == 0)) {
+    if (is_shelf_menu()) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
         if (index % 4 == 0 &&
@@ -1035,8 +1034,7 @@ static void move_left()
 // A function to move the selection right when clicked by the user
 static void move_right()
 {
-    if (current_menu == default_menu ||
-        (current_menu != NULL && strcmp(current_menu->name, "Settings") == 0)) {
+    if (is_shelf_menu()) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
         if ((index % 4 == 3 &&
