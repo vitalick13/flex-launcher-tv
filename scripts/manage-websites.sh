@@ -117,7 +117,10 @@ def main():
                        "--width=1000", "--height=560"], rows)
     if not selected:
         return
-    item = next((x for x in entries if x["id"] == selected), None)
+    # Zenity versions differ in how they serialize --print-column output:
+    # some return only the hidden ID, others include all columns separated by | or tabs.
+    selected_id = selected.strip().splitlines()[0].split("|", 1)[0].split("\\t", 1)[0].strip()
+    item = next((x for x in entries if x["id"] == selected_id), None)
     if item is None:
         dialog(["--error", "--text=Не удалось определить выбранную карточку."])
         return
