@@ -193,6 +193,8 @@ int config_handler(void *user, const char *section, const char *name, const char
             convert_bool(value, &config.auto_wallpaper_theme);
         else if (MATCH(name, "AccentText"))
             convert_bool(value, &config.accent_text_enabled);
+        else if (MATCH(name, "MusicWidget"))
+            convert_bool(value, &config.music_widget_enabled);
     }
 
     else if (MATCH(section, "Background")) {
