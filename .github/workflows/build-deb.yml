@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: flex-launcher-tv-release
+  group: flex-launcher-tv-package-release
   cancel-in-progress: true
 
 jobs:
