@@ -2,9 +2,9 @@
 cmake_minimum_required(VERSION 3.18)
 project("Flex Launcher" 
   LANGUAGES C
-  VERSION 2.2
+  VERSION 2.2.1
   DESCRIPTION "Customizable HTPC Application Launcher"
-  HOMEPAGE_URL "https://github.com/complexlogic/flex-launcher"
+  HOMEPAGE_URL "https://github.com/vitalick13/flex-launcher-tv"
 )
 set(EXECUTABLE_TITLE "flex-launcher")
 set(EXECUTABLE_OUTPUT_PATH "${PROJECT_BINARY_DIR}")
@@ -156,7 +156,7 @@ if (UNIX)
       set (CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
     endif ()
     set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl2-2.0-0 (>= ${MIN_SDL_VERSION}), libsdl2-image-2.0-0 (>= ${MIN_SDL_IMAGE_VERSION}), libsdl2-ttf-2.0-0 (>= ${MIN_SDL_TTF_VERSION}), libc6 (>= ${MIN_GLIBC_VERSION}), libinih1")
-    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "complexlogic")
+    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "vitalick13")
     set(CPACK_DEBIAN_PACKAGE_SECTION "video")
     set(CPACK_DEBIAN_ARCHIVE_TYPE "gnutar")
     set(CPACK_DEBIAN_COMPRESSION_TYPE "gzip")
