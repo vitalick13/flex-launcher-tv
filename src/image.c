@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <math.h>
+#include <stdint.h>
+#include <string.h>
 #include <SDL.h>
 #include <SDL_image.h>
 #include <SDL_ttf.h>
@@ -126,6 +128,57 @@ SDL_Texture *load_texture_from_file(const char *path)
     return texture;
 }
 
+// Load SVG menu icons directly at 2x their display size. The generic SDL_image
+// loader rasterizes SVGs at their intrinsic 24px viewBox, which makes them blurry
+// when the launcher enlarges them to the TV tile size.
+SDL_Texture *load_icon_texture_from_file(const char *path)
+{
+    if (path == NULL)
+        return NULL;
+
+    const char *extension = strrchr(path, '.');
+    if (extension == NULL || strcasecmp(extension, ".svg") != 0)
+        return load_texture_from_file(path);
+
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        log_error("Could not open SVG icon %s", path);
+        return NULL;
+    }
+    if (fseek(file, 0, SEEK_END) != 0) {
+        fclose(file);
+        return NULL;
+    }
+    long length = ftell(file);
+    if (length <= 0 || length > 16L * 1024L * 1024L || fseek(file, 0, SEEK_SET) != 0) {
+        fclose(file);
+        log_error("Invalid or oversized SVG icon: %s", path);
+        return NULL;
+    }
+
+    char *buffer = malloc((size_t) length + 1U);
+    if (buffer == NULL) {
+        fclose(file);
+        log_error("Could not allocate SVG icon buffer.");
+        return NULL;
+    }
+    size_t read_count = fread(buffer, 1, (size_t) length, file);
+    fclose(file);
+    if (read_count != (size_t) length) {
+        free(buffer);
+        log_error("Could not read SVG icon: %s", path);
+        return NULL;
+    }
+    buffer[read_count] = '\\0';
+
+    int target_size = config.icon_size > 0 ? config.icon_size * 2 : 296;
+    SDL_Texture *texture = rasterize_svg(buffer, target_size, -1, NULL);
+    free(buffer);
+    if (texture == NULL)
+        log_error("Could not rasterize SVG icon %s", path);
+    return texture;
+}
+
 // A function to load a texture from a    SDL surface
 SDL_Texture *load_texture(SDL_Surface *surface)
 {
@@ -178,15 +231,27 @@ SDL_Texture *rasterize_svg(char *buffer, int w, int h, SDL_Rect *rect)
         height = h;
     }
     
-    // Allocate memory
-    pitch = 4*width;
-    pixel_buffer = malloc((size_t) (4*width*height));
+    // Guard dimensions and allocation arithmetic before allocating the raster.
+    if (width <= 0 || height <= 0 || width > INT32_MAX / 4 ||
+        (size_t) width > SIZE_MAX / 4U / (size_t) height) {
+        log_error("Invalid SVG raster dimensions.");
+        nsvgDelete(image);
+        return NULL;
+    }
+    pitch = 4 * width;
+    pixel_buffer = malloc((size_t) pitch * (size_t) height);
     if (pixel_buffer == NULL) {
         log_error("Could not alloc SVG pixel buffer.");
         return NULL;
     }
 
     // Rasterize image
+    if (rasterizer == NULL) {
+        log_error("SVG rasterizer is not initialized.");
+        free(pixel_buffer);
+        nsvgDelete(image);
+        return NULL;
+    }
     nsvgRasterize(rasterizer, image, 0, 0, scale, pixel_buffer, width, height, pitch);
     SDL_Surface *surface = SDL_CreateRGBSurfaceFrom(pixel_buffer,
                                width,
@@ -195,8 +260,10 @@ SDL_Texture *rasterize_svg(char *buffer, int w, int h, SDL_Rect *rect)
                                pitch,
                                COLOR_MASKS
                            );
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    if (rect != NULL) {
+    SDL_Texture *texture = surface != NULL ? SDL_CreateTextureFromSurface(renderer, surface) : NULL;
+    if (surface == NULL)
+        log_error("Could not create SVG surface: %s", SDL_GetError());
+    if (rect != NULL && texture != NULL) {
         rect->w = width;
         rect->h = height;
     }
