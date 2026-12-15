@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#include <strings.h>
 #include <SDL.h>
 #include <SDL_image.h>
 #include <SDL_ttf.h>
@@ -171,7 +172,7 @@ SDL_Texture *load_icon_texture_from_file(const char *path)
     }
     buffer[read_count] = '\\0';
 
-    int target_size = config.icon_size > 0 ? config.icon_size * 2 : 296;
+    int target_size = config.icon_size > 0 && config.icon_size <= 1024 ? config.icon_size * 2 : 296;
     SDL_Texture *texture = rasterize_svg(buffer, target_size, -1, NULL);
     free(buffer);
     if (texture == NULL)
