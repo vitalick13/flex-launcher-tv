@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import shutil
 import subprocess
 import sys
@@ -227,11 +228,13 @@ def display_page():
         _, out, _ = run(["xrandr", "--query"])
         rows = []
         current = None
+        current_modes = {}
         for line in out.splitlines():
             m = re.match(r"^(\S+)\s+connected(?:\s+primary)?(?:\s+(\d+x\d+\+\d+\+\d+))?", line)
             if m:
                 current = m.group(1)
-                rows.append((f"{current} · current {m.group(2) or 'connected'}", "output:" + current))
+                current_modes[current] = (m.group(2) or "").split("+", 1)[0]
+                rows.append((f"{current} · current {current_modes[current] or 'connected'}", "output:" + current))
             elif current and line.startswith("   "):
                 mode = re.match(r"\s+(\d+x\d+)\s+(.+)", line)
                 if mode:
@@ -242,8 +245,33 @@ def display_page():
             return
         if action.startswith("mode:"):
             _, output, mode = action.split(":", 2)
-            if confirm(f"Switch {output} to {mode}? If the image disappears, wait for the desktop to recover or revert from another session."):
-                run(["xrandr", "--output", output, "--mode", mode])
+            previous = current_modes.get(output)
+            if not previous:
+                info("Не удалось определить текущий режим. Изменение отменено ради безопасности.", True)
+                continue
+            if confirm(f"Switch {output} to {mode}? The previous mode will be restored automatically in 15 seconds unless you confirm the new image."):
+                rollback = subprocess.Popen(
+                    ["sh", "-c", 'sleep 15; exec xrandr --output "$1" --mode "$2"',
+                     "flex-display-rollback", output, previous],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    start_new_session=True
+                )
+                rc, _, err = run(["xrandr", "--output", output, "--mode", mode], timeout=15)
+                if rc != 0:
+                    try:
+                        os.killpg(rollback.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    info("Не удалось сменить режим: " + (err or "xrandr error"), True)
+                    continue
+                keep = confirm("Оставить новое разрешение? Если нажать «Нет» или ничего не делать, прежний режим восстановится автоматически.")
+                if keep:
+                    try:
+                        os.killpg(rollback.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                else:
+                    rollback.wait(timeout=18)
 
 def quick_settings_page():
     """Compact quick controls; only exposes controls backed by detected tools."""
