@@ -98,7 +98,7 @@ if main and system:
             continue
         begin, finish = section
         for index in range(begin + 1, finish):
-            match = re.match(r"^(\\s*Entry\\d+\\s*=\\s*)([^;]+);([^;]*);(.*)$", lines[index])
+            match = re.match(r"^(\s*Entry\d+\s*=\s*)([^;]+);([^;]*);(.*)$", lines[index])
             if not match:
                 continue
             prefix, title, old_icon, command = match.groups()
@@ -109,7 +109,7 @@ if main and system:
                     "website.svg" if old_icon.endswith("system.png") or old_icon.endswith("pinterest.svg") else None
                 )
             if icon_name:
-                lines[index] = f"{prefix}{title};{icon_root}{icon_name};{command.rstrip()}\\n"
+                lines[index] = f"{prefix}{title};{icon_root}{icon_name};{command.rstrip()}\n"
 
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
