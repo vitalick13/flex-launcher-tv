@@ -918,11 +918,13 @@ static void calculate_button_geometry(Entry *entry, int buttons)
        three rows. Submenus retain the original single-row layout. */
     if (is_shelf_menu()) {
         const int columns = 4;
-        const int tile_height = MIN(132, geo.screen_height / 6);
-        const int tile_width = MIN(244, tile_height * 185 / 100);
+        const int tile_height = MIN(160, geo.screen_height / 6);
+        const int side_margin = geo.screen_width * 5 / 100;
+        const int max_tile_width = (geo.screen_width - 2 * side_margin - 72) / columns;
+        const int tile_width = MIN(tile_height * 185 / 100, max_tile_width);
         const int row_pitch = tile_height + geo.font_height + config.title_padding + 54;
-        geo.x_margin = geo.screen_width * 5 / 100;
-        geo.x_advance = (geo.screen_width - 2 * geo.x_margin - tile_width) / (columns - 1);
+        geo.x_margin = (geo.screen_width - (columns * tile_width + 72)) / 2;
+        geo.x_advance = tile_width + 24;
         geo.y_margin = geo.screen_height * 12 / 100;
         if (config.highlight) {
             highlight->rect.w = tile_width + 2 * config.highlight_hpadding;
