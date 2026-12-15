@@ -1115,10 +1115,10 @@ static void calculate_button_geometry(Entry *entry, int buttons)
         const bool dashboard = is_dashboard_menu();
         const int columns = dashboard ? 5 : 4;
         const int side_margin = geo.screen_width * 6 / 100;
-        const int gap = dashboard ? 18 : 28;
-        const int tile_height = dashboard ? MIN(112, geo.screen_height / 7) : MIN(142, geo.screen_height / 5);
+        const int gap = dashboard ? 36 : 28;
+        const int tile_height = dashboard ? MIN(148, geo.screen_height / 6) : MIN(142, geo.screen_height / 5);
         const int max_tile_width = (geo.screen_width - 2 * side_margin - (columns - 1) * gap) / columns;
-        const int tile_width = dashboard ? max_tile_width : MIN(tile_height * 175 / 100, max_tile_width);
+        const int tile_width = dashboard ? MIN(220, max_tile_width) : MIN(tile_height * 175 / 100, max_tile_width);
         const int row_pitch = tile_height + geo.font_height + config.title_padding + (dashboard ? 22 : 34);
         geo.x_margin = (geo.screen_width - (columns * tile_width + (columns - 1) * gap)) / 2;
         geo.x_advance = tile_width + gap;
