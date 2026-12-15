@@ -1,3 +1,4 @@
+    "${PROJECT_SOURCE_DIR}/scripts/website-icons.py"
 # Project info
 cmake_minimum_required(VERSION 3.18)
 project("Flex Launcher" 
