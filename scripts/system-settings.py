@@ -278,7 +278,7 @@ def brightness_page():
     if not require("xrandr"):
         return
     _, output, _ = run(["xrandr", "--query"])
-    outputs = re.findall(r"^(\\S+) connected", output, re.M)
+    outputs = re.findall(r"^(\S+) connected", output, re.M)
     if not outputs:
         info("Подключённые дисплеи не найдены.", True)
         return
