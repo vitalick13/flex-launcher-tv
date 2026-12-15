@@ -23,6 +23,11 @@ static void init_sdl(void);
 static void init_sdl_image(void);
 static void create_window(void);
 static void create_vignette(void);
+#ifdef __unix__
+static void create_app_overlay(void);
+static void update_app_overlay(void);
+static void destroy_app_overlay(void);
+#endif
 static void init_sdl_ttf(void);
 static int load_menu(Menu *menu, bool set_back_menu, bool reset_position);
 static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool reset_position);
@@ -173,6 +178,12 @@ SDL_Renderer *renderer                = NULL;
 SDL_Texture *background_texture       = NULL;
 SDL_Texture *background_overlay       = NULL;
 SDL_Texture *vignette_texture           = NULL;
+#ifdef __unix__
+static SDL_Window *app_overlay_window = NULL;
+static SDL_Renderer *app_overlay_renderer = NULL;
+static bool app_overlay_visible = false;
+static Uint32 app_overlay_deadline = 0;
+#endif
 Menu *default_menu                    = NULL;
 Menu *current_menu                    = NULL;
 Entry *current_entry                  = NULL;
@@ -275,6 +286,9 @@ static void create_window()
     // Set background color
     set_draw_color();
     create_vignette();
+#ifdef __unix__
+    create_app_overlay();
+#endif
 
 #ifdef _WIN32
     SDL_VERSION(&wm_info.version);
@@ -306,14 +320,14 @@ static void create_vignette(void)
         Uint32 *row = (Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
         for (int x = 0; x < geo.screen_width; x++) {
             float nx = (2.0f * (float)x / (float)(geo.screen_width - 1)) - 1.0f;
-            float ax = nx < 0.0f ? -nx : nx;
-            float ay = ny < 0.0f ? -ny : ny;
-            float edge = ax > ay ? ax : ay;
-            float t = (edge - 0.38f) / 0.62f;
+            /* Radial falloff keeps the centre clear and makes the corners
+               noticeably darker than the middle of each edge. */
+            float radius = SDL_sqrtf((nx * nx + ny * ny) * 0.5f);
+            float t = (radius - 0.48f) / 0.52f;
             if (t < 0.0f) t = 0.0f;
             if (t > 1.0f) t = 1.0f;
             float smooth = t * t * (3.0f - 2.0f * t);
-            Uint8 alpha = (Uint8)(105.0f * smooth);
+            Uint8 alpha = (Uint8)(178.0f * smooth);
             row[x] = SDL_MapRGBA(surface->format, 0, 0, 0, alpha);
         }
     }
@@ -325,6 +339,100 @@ static void create_vignette(void)
     if (vignette_texture != NULL)
         SDL_SetTextureBlendMode(vignette_texture, SDL_BLENDMODE_BLEND);
 }
+
+#ifdef __unix__
+/* Small always-on-top close affordance for fullscreen external applications.
+   The tooltip window type avoids taking keyboard focus away from the app. */
+static void create_app_overlay(void)
+{
+    const int width = 168;
+    const int height = 50;
+    app_overlay_window = SDL_CreateWindow(
+        "Flex Launcher App Controls",
+        geo.screen_width - width - 12, 0, width, height,
+        SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP |
+        SDL_WINDOW_SKIP_TASKBAR | SDL_WINDOW_TOOLTIP | SDL_WINDOW_HIDDEN
+    );
+    if (app_overlay_window == NULL) {
+        log_error("Could not create application control overlay: %s", SDL_GetError());
+        return;
+    }
+
+    app_overlay_renderer = SDL_CreateRenderer(app_overlay_window, -1, SDL_RENDERER_ACCELERATED);
+    if (app_overlay_renderer == NULL)
+        app_overlay_renderer = SDL_CreateRenderer(app_overlay_window, -1, SDL_RENDERER_SOFTWARE);
+    if (app_overlay_renderer == NULL) {
+        log_error("Could not create application overlay renderer: %s", SDL_GetError());
+        SDL_DestroyWindow(app_overlay_window);
+        app_overlay_window = NULL;
+        return;
+    }
+
+    SDL_SetRenderDrawBlendMode(app_overlay_renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetWindowOpacity(app_overlay_window, 0.94f);
+}
+
+static void update_app_overlay(void)
+{
+    if (app_overlay_window == NULL)
+        return;
+
+    if (!state.application_running) {
+        if (app_overlay_visible) {
+            SDL_HideWindow(app_overlay_window);
+            app_overlay_visible = false;
+        }
+        return;
+    }
+
+    int mouse_x = 0, mouse_y = 0;
+    SDL_GetGlobalMouseState(&mouse_x, &mouse_y);
+    int panel_x = geo.screen_width - 180;
+    bool over_panel = mouse_x >= panel_x && mouse_x < geo.screen_width - 12 &&
+                      mouse_y >= 0 && mouse_y < 50;
+
+    if (mouse_y <= 4) {
+        app_overlay_deadline = SDL_GetTicks() + 1800;
+        if (!app_overlay_visible) {
+            SDL_ShowWindow(app_overlay_window);
+            app_overlay_visible = true;
+        }
+    } else if (over_panel) {
+        app_overlay_deadline = SDL_GetTicks() + 700;
+    } else if (app_overlay_visible &&
+               (Sint32)(SDL_GetTicks() - app_overlay_deadline) >= 0) {
+        SDL_HideWindow(app_overlay_window);
+        app_overlay_visible = false;
+    }
+
+    if (!app_overlay_visible)
+        return;
+
+    SDL_SetRenderDrawColor(app_overlay_renderer, 20, 22, 28, 238);
+    SDL_RenderClear(app_overlay_renderer);
+
+    /* Close button: restrained red tile with a crisp white cross. */
+    SDL_Rect button = { 116, 7, 42, 36 };
+    SDL_SetRenderDrawColor(app_overlay_renderer, 190, 48, 58, 255);
+    SDL_RenderFillRect(app_overlay_renderer, &button);
+    SDL_SetRenderDrawColor(app_overlay_renderer, 255, 255, 255, 255);
+    SDL_RenderDrawLine(app_overlay_renderer, 130, 17, 144, 33);
+    SDL_RenderDrawLine(app_overlay_renderer, 144, 17, 130, 33);
+    SDL_RenderPresent(app_overlay_renderer);
+}
+
+static void destroy_app_overlay(void)
+{
+    if (app_overlay_renderer != NULL) {
+        SDL_DestroyRenderer(app_overlay_renderer);
+        app_overlay_renderer = NULL;
+    }
+    if (app_overlay_window != NULL) {
+        SDL_DestroyWindow(app_overlay_window);
+        app_overlay_window = NULL;
+    }
+}
+#endif
 
 // A function to initialize the SDL_image library
 static void init_sdl_image()
@@ -393,6 +501,11 @@ static void cleanup()
         SDL_WaitThread(weather_thread, NULL);
     if (weather_texture != NULL)
         SDL_DestroyTexture(weather_texture);
+#endif
+
+    // Destroy the auxiliary application control window before SDL shuts down.
+#ifdef __unix__
+    destroy_app_overlay();
 #endif
 
     // Destroy renderer and window
@@ -1596,6 +1709,19 @@ int main(int argc, char *argv[])
                     break;
                 
                 case SDL_MOUSEBUTTONDOWN:
+#ifdef __unix__
+                    if (app_overlay_window != NULL &&
+                        event.button.windowID == SDL_GetWindowID(app_overlay_window)) {
+                        if (event.button.button == SDL_BUTTON_LEFT &&
+                            event.button.x >= 116 && event.button.x <= 158 &&
+                            event.button.y >= 7 && event.button.y <= 43) {
+                            SDL_HideWindow(app_overlay_window);
+                            app_overlay_visible = false;
+                            start_process("wmctrl -c :ACTIVE:", false);
+                        }
+                        break;
+                    }
+#endif
                     if (config.mouse_select && event.button.button == SDL_BUTTON_LEFT) {
                         ticks.last_input = ticks.main;
                         execute_command(current_entry->cmd);
@@ -1657,6 +1783,11 @@ int main(int argc, char *argv[])
             post_launch();
             log_debug("Application finished");
         }
+
+        // Keep the edge-triggered close control responsive above fullscreen apps.
+#ifdef __unix__
+        update_app_overlay();
+#endif
 
         // Poll the gamepad even while an external app is active so Back can close it.
         if (gamepads != NULL)
