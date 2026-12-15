@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import select
 import signal
 import shutil
 import subprocess
@@ -218,22 +219,42 @@ def microphone_level_test():
     if not has("parec"):
         info("Утилита parec не найдена; тест уровня входа недоступен.", True)
         return
+    process = None
+    chunks = []
     try:
         process = subprocess.Popen(
             ["parec", "--device=@DEFAULT_SOURCE@", "--raw", "--format=s16le",
              "--rate=8000", "--channels=1"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
         )
-        data = process.stdout.read(16000) if process.stdout else b""
-        process.terminate()
-        try:
-            process.wait(timeout=2)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=2)
+        if process.stdout is None:
+            raise OSError("No audio stream")
+        fd = process.stdout.fileno()
+        os.set_blocking(fd, False)
+        deadline = time.monotonic() + 1.0
+        while time.monotonic() < deadline:
+            ready, _, _ = select.select([fd], [], [], max(0.0, deadline - time.monotonic()))
+            if not ready:
+                break
+            try:
+                chunk = os.read(fd, 4096)
+            except BlockingIOError:
+                continue
+            if not chunk:
+                break
+            chunks.append(chunk)
     except OSError as exc:
         info("Не удалось прочитать микрофон: " + str(exc), True)
         return
+    finally:
+        if process is not None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=2)
+    data = b"".join(chunks)
     samples = struct.unpack("<" + "h" * (len(data) // 2), data[:len(data) // 2 * 2]) if len(data) >= 2 else ()
     if not samples:
         info("Нет данных с выбранного микрофона. Проверь устройство ввода и разрешения.")
