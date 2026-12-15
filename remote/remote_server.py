@@ -154,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
         if request_path in ("/", "/index.html"):
             file_path = Path(self.server.web_root) / "index.html"
             content_type = "text/html; charset=utf-8"
-        elif re.fullmatch(r"/icons/[a-z0-9-]+\\.svg", request_path):
+        elif re.fullmatch(r"/icons/[a-z0-9-]+\.svg", request_path):
             file_path = Path(self.server.icon_root) / request_path.rsplit("/", 1)[1]
             content_type = "image/svg+xml"
         else:
