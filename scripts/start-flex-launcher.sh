@@ -306,6 +306,7 @@ if main and system:
         additions = [
             ("Quick Settings", quick_action),
             ("Recent Apps", recent_action),
+            ("Show desktop", ":desktop"),
         ]
         for label, command in additions:
             if not any(command in line for line in system_lines):
