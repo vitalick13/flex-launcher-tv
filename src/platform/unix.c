@@ -238,7 +238,7 @@ void get_region(char *buffer)
     const char *region = separator + 1;
     size_t length = strcspn(region, ".@");
     if (length == 2) {
-        char value[3] = { region[0], region[1], '\\0' };
+        char value[3] = { region[0], region[1], '\0' };
         copy_string(buffer, value, sizeof(value));
     }
 }
