@@ -184,27 +184,63 @@ int image_filter(const struct dirent *file)
 // A function to scan a directory for images
 void scan_slideshow_directory(Slideshow *slideshow, const char *directory)
 {
-    struct dirent **files;
-    slideshow->num_images = scandir(directory, &files, image_filter, NULL);
-    slideshow->images = malloc((size_t) slideshow->num_images * sizeof(char*));
+    struct dirent **files = NULL;
+    slideshow->num_images = 0;
+    slideshow->images = NULL;
+
+    int count = scandir(directory, &files, image_filter, NULL);
+    if (count <= 0) {
+        if (count < 0)
+            log_error("Could not scan slideshow directory %s", directory);
+        free(files);
+        return;
+    }
+
+    char **images = calloc((size_t) count, sizeof(*images));
+    if (images == NULL) {
+        log_error("Could not allocate slideshow image list.");
+        for (int i = 0; i < count; i++)
+            free(files[i]);
+        free(files);
+        return;
+    }
+
     char file_path[MAX_PATH_CHARS + 1];
-    for (int i = 0; i < slideshow->num_images; i++) {
-        join_paths(file_path, sizeof(file_path), 2, directory, files[i]->d_name);
-        slideshow->images[i] = strdup(file_path);
+    int loaded = 0;
+    for (int i = 0; i < count; i++) {
+        if (join_paths(file_path, sizeof(file_path), 2, directory, files[i]->d_name) != NULL) {
+            images[loaded] = strdup(file_path);
+            if (images[loaded] != NULL)
+                loaded++;
+        }
         free(files[i]);
     }
     free(files);
+
+    if (loaded == 0) {
+        free(images);
+        return;
+    }
+    slideshow->images = images;
+    slideshow->num_images = loaded;
 }
 
 void get_region(char *buffer)
 {
-    char *lang = getenv("LANG");
-    char *token = strtok(lang, "_");
-    if (token == NULL)
+    if (buffer == NULL)
         return;
-    token = strtok(NULL, ".");
-    if (token != NULL && strlen(token) == 2)
-        copy_string(buffer, token, 3);
+    const char *lang = getenv("LANG");
+    if (lang == NULL)
+        return;
+    const char *separator = strchr(lang, '_');
+    if (separator == NULL)
+        return;
+    const char *region = separator + 1;
+    size_t length = strcspn(region, ".@");
+    if (length == 2) {
+        char value[3] = { region[0], region[1], '\\0' };
+        copy_string(buffer, value, sizeof(value));
+    }
 }
 
 // A function to shutdown the computer
