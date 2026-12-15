@@ -131,8 +131,9 @@ Entry5=Back;@ICONS_PREFIX@back.svg;:back
 Entry6=Show desktop;@ICONS_PREFIX@desktop.svg;:desktop
 
 [Settings]
-Entry1=Wallpaper;@ICONS_PREFIX@wallpaper.svg;:wallpaper
-Entry2=Add Website;@ICONS_PREFIX@add-website.svg;:fork /usr/share/flex-launcher/scripts/add-website.sh
-Entry3=Manage Websites;@ICONS_PREFIX@manage-websites.svg;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
-Entry4=Weather location;@ICONS_PREFIX@settings.svg;:fork /usr/share/flex-launcher/scripts/set-weather-location.sh
-Entry5=Back;@ICONS_PREFIX@back.svg;:back
+Entry1=System Control;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py
+Entry2=Wallpaper;@ICONS_PREFIX@wallpaper.svg;:wallpaper
+Entry3=Add Website;@ICONS_PREFIX@add-website.svg;:fork /usr/share/flex-launcher/scripts/add-website.sh
+Entry4=Manage Websites;@ICONS_PREFIX@manage-websites.svg;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
+Entry5=Weather location;@ICONS_PREFIX@settings.svg;:fork /usr/share/flex-launcher/scripts/set-weather-location.sh
+Entry6=Back;@ICONS_PREFIX@back.svg;:back
