@@ -113,15 +113,13 @@
 @SETTING_GAMEPAD_BUTTON_DPAD_LEFT@=:left
 @SETTING_GAMEPAD_BUTTON_DPAD_RIGHT@=:right
 
-# Main TV menu
+# Main Dashboard: four pinned starter apps plus direct Settings access.
 [@DEFAULT_MENU@]
 Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
 Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.kinopoisk.ru"
 Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
-Entry4=Telegram;@ICONS_PREFIX@telegram.svg;chromium --kiosk --app="https://web.telegram.org"
-Entry5=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
+Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
 Entry5=Settings;@ICONS_PREFIX@settings.svg;:submenu Settings
-Entry6=Apps;@ICONS_PREFIX@apps.svg;:submenu Apps
 
 [Apps]
 Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
@@ -129,17 +127,17 @@ Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.
 Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
 Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
 Entry5=Telegram;@ICONS_PREFIX@telegram.svg;chromium --kiosk --app="https://web.telegram.org"
-Entry6=System;@ICONS_PREFIX@system.svg;:submenu System
 
 [System]
-Entry1=Settings;@ICONS_PREFIX@settings.svg;:submenu Settings
 Entry1=Shutdown;@ICONS_PREFIX@power.svg;:shutdown
 Entry2=Restart;@ICONS_PREFIX@restart.svg;:restart
 Entry3=Sleep;@ICONS_PREFIX@sleep.svg;:sleep
+Entry4=Back;@ICONS_PREFIX@back.svg;:back
 
 [Settings]
 Entry1=Quick Settings;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick
 Entry2=Recent Apps;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/recent-apps.py
+Entry3=Show desktop;@ICONS_PREFIX@desktop.svg;:desktop
 Entry4=AirPlay;@ICONS_PREFIX@airplay.svg;:fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle
 Entry5=Check updates;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/update-manager.py check
 Entry6=Download updates;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/update-manager.py download
