@@ -11,7 +11,21 @@ if [ -f "$PID_FILE" ]; then
     PID="$(cat "$PID_FILE" 2>/dev/null || true)"
     case "$PID" in
         ''|*[!0-9]*) rm -f "$PID_FILE" ;;
-        *) if kill -0 "$PID" 2>/dev/null; then exit 0; else rm -f "$PID_FILE"; fi ;;
+        *)
+            if kill -0 "$PID" 2>/dev/null; then
+                # Restart our own older copy after package upgrades so new
+                # API and UI code is loaded; never signal an unrelated PID.
+                if [ -r "/proc/$PID/cmdline" ] &&
+                   tr '\\0' ' ' < "/proc/$PID/cmdline" | grep -Fq "$REMOTE_ROOT/remote_server.py"; then
+                    kill "$PID" 2>/dev/null || true
+                    sleep 0.2
+                else
+                    rm -f "$PID_FILE"
+                fi
+            else
+                rm -f "$PID_FILE"
+            fi
+            ;;
     esac
 fi
 
