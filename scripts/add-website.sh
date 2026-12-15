@@ -56,7 +56,7 @@ domain_to_slug = {
 "wildberries.ru":"wildberries","avito.ru":"avito","yahoo.com":"yahoo",
 "booking.com":"bookingdotcom","airbnb.com":"airbnb","tripadvisor.com":"tripadvisor"
 }
-slug = next((v for d,v in domain_to_slug.items() if host == d or host.endswith("." + d)), None)
+slug = next((v for d,v in sorted(domain_to_slug.items(), key=lambda item: len(item[0]), reverse=True) if host == d or host.endswith("." + d)), None)
 icon = generic_icon
 if slug:
     icon_dir = Path(user_dir) / "icons" / "brands"
