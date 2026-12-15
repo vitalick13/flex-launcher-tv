@@ -149,6 +149,11 @@ def action(payload):
     return {"ok": True}
 
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "FlexRemote/1.0"
 
@@ -224,7 +229,7 @@ def main():
     parser.add_argument("--web-root", required=True)
     args = parser.parse_args()
     pin = get_pin(args.pin_file)
-    server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    server = ReusableThreadingHTTPServer(("0.0.0.0", args.port), Handler)
     server.daemon_threads = True
     server.pin = pin
     server.web_root = args.web_root
