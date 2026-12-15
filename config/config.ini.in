@@ -123,7 +123,12 @@ Entry5=Telegram;@ICONS_PREFIX@telegram.svg;chromium --app="https://web.telegram.
 Entry6=System;@ICONS_PREFIX@system.png;:submenu System
 
 [System]
-Entry1=Shutdown;@ICONS_PREFIX@system.png;:shutdown
-Entry2=Restart;@ICONS_PREFIX@restart.png;:restart
-Entry3=Sleep;@ICONS_PREFIX@sleep.png;:sleep
-Entry4=Back;@ICONS_PREFIX@system.png;:back
+Entry1=Settings;@ICONS_PREFIX@system.png;:submenu Settings
+Entry2=Shutdown;@ICONS_PREFIX@system.png;:shutdown
+Entry3=Restart;@ICONS_PREFIX@restart.png;:restart
+Entry4=Sleep;@ICONS_PREFIX@sleep.png;:sleep
+Entry5=Back;@ICONS_PREFIX@system.png;:back
+
+[Settings]
+Entry1=Wallpaper;@ICONS_PREFIX@system.png;:wallpaper
+Entry2=Back;@ICONS_PREFIX@system.png;:back
