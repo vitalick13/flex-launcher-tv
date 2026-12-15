@@ -1338,8 +1338,6 @@ static inline void post_launch()
     ticks.last_input = ticks.main;
 
     // Post-application updates
-    if (config.gamepad_enabled)
-        connect_gamepad(-1, true, false);
     if (config.clock_enabled)
         update_clock(true);
     if (config.background_mode == BACKGROUND_SLIDESHOW)
@@ -1555,7 +1553,7 @@ int main(int argc, char *argv[])
                     if (SDL_IsGameController(event.jdevice.which) == SDL_TRUE) {
                         log_debug("Gamepad connected with device index %i", event.jdevice.which);
                         if (config.gamepad_device < 0 || config.gamepad_device == event.jdevice.which)
-                            connect_gamepad(event.jdevice.which, !state.application_running, true);
+                            connect_gamepad(event.jdevice.which, true, true);
                     }
                     break;
 
