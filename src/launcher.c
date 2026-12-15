@@ -101,6 +101,7 @@ Config config = {
     .background_overlay               = DEFAULT_BACKGROUND_OVERLAY,
     .auto_wallpaper_theme              = true,
     .accent_text_enabled               = false,
+    .music_widget_enabled               = true,
     .background_overlay_color.r       = DEFAULT_BACKGROUND_OVERLAY_COLOR_R,
     .background_overlay_color.g       = DEFAULT_BACKGROUND_OVERLAY_COLOR_G,
     .background_overlay_color.b       = DEFAULT_BACKGROUND_OVERLAY_COLOR_B,
