@@ -16,6 +16,7 @@
 [Appearance]
 AutoWallpaperTheme=true
 AccentText=false
+MusicWidget=true
 
 [Background]
 @SETTING_BACKGROUND_MODE@=@DEFAULT_BACKGROUND_MODE@
