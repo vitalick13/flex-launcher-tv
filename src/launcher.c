@@ -809,6 +809,7 @@ static void refresh_dashboard_recents(void)
     if (apps == NULL)
         return;
 
+    bool menu_changed = false;
     Entry *target = default_menu->first_entry;
     for (size_t i = 0; i < count && target != NULL && i < 4; i++, target = target->next) {
         Entry *source = apps->first_entry;
@@ -825,9 +826,6 @@ static void refresh_dashboard_recents(void)
             free(title); free(icon_path); free(selected_path); free(command);
             continue;
         }
-        if (target->icon) SDL_DestroyTexture(target->icon);
-        if (target->icon_selected) SDL_DestroyTexture(target->icon_selected);
-        if (target->title_texture) SDL_DestroyTexture(target->title_texture);
         free(target->title);
         free(target->icon_path);
         free(target->icon_selected_path);
@@ -836,10 +834,18 @@ static void refresh_dashboard_recents(void)
         target->icon_path = icon_path;
         target->icon_selected_path = selected_path;
         target->cmd = command;
-        target->icon = NULL;
-        target->icon_selected = NULL;
-        target->title_texture = NULL;
         target->title_offset = 0;
+        menu_changed = true;
+    }
+    if (menu_changed) {
+        for (Entry *entry = default_menu->first_entry; entry != NULL; entry = entry->next) {
+            if (entry->icon) SDL_DestroyTexture(entry->icon);
+            if (entry->icon_selected) SDL_DestroyTexture(entry->icon_selected);
+            if (entry->title_texture) SDL_DestroyTexture(entry->title_texture);
+            entry->icon = NULL;
+            entry->icon_selected = NULL;
+            entry->title_texture = NULL;
+        }
         default_menu->rendered = false;
     }
 }
