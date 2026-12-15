@@ -256,19 +256,25 @@ if main and system:
         ss, se = system
         system_lines = lines[ss+1:se]
         quick_action = ":fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick"
-        if not any(quick_action in line for line in system_lines):
-            system_lines.append(
-                "Entry1=Quick Settings;/usr/share/flex-launcher/assets/icons/settings.svg;" + quick_action + "\n"
-            )
-            normalized = []
-            number = 1
-            for line in system_lines:
-                if re.match(r"^\s*Entry\d+\s*=", line):
-                    normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
-                    number += 1
-                else:
-                    normalized.append(line)
-            lines[ss+1:se] = normalized
+        recent_action = ":fork python3 /usr/share/flex-launcher/scripts/recent-apps.py"
+        additions = [
+            ("Quick Settings", quick_action),
+            ("Recent Apps", recent_action),
+        ]
+        for label, command in additions:
+            if not any(command in line for line in system_lines):
+                system_lines.append(
+                    f"Entry{len(system_lines)+1}={label};/usr/share/flex-launcher/assets/icons/settings.svg;{command}\n"
+                )
+        normalized = []
+        number = 1
+        for line in system_lines:
+            if re.match(r"^\s*Entry\d+\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
+                number += 1
+            else:
+                normalized.append(line)
+        lines[ss+1:se] = normalized
 
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
