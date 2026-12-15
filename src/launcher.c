@@ -3,6 +3,9 @@
 #include <string.h>
 #include <stdbool.h>
 #include <time.h>
+#ifdef __unix__
+#include <sys/stat.h>
+#endif
 #include <SDL.h>
 #include <SDL_syswm.h>
 #include <SDL_image.h>
@@ -19,6 +22,14 @@
 static void init_sdl(void);
 static void init_sdl_image(void);
 static void create_window(void);
+static void create_vignette(void);
+static void create_brand_label(void);
+static void draw_material_card(SDL_Rect rect);
+#ifdef __unix__
+static void create_app_overlay(void);
+static void update_app_overlay(void);
+static void destroy_app_overlay(void);
+#endif
 static void init_sdl_ttf(void);
 static int load_menu(Menu *menu, bool set_back_menu, bool reset_position);
 static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool reset_position);
@@ -37,6 +48,11 @@ static void load_back_menu(Menu *menu);
 static void draw_screen(void);
 static void handle_keypress(SDL_Keysym *key);
 static void execute_command(const char *command);
+static void choose_wallpaper(void);
+static void load_saved_wallpaper(void);
+static int weather_fetch_thread(void *data);
+static void update_weather(void);
+static void start_weather_update(void);
 static void poll_gamepad(void);
 static void init_gamepad(Gamepad **gamepad, int device_index);
 static void connect_gamepad(int device_index, bool open, bool raise_error);
@@ -163,6 +179,18 @@ SDL_Window *window                    = NULL;
 SDL_Renderer *renderer                = NULL;
 SDL_Texture *background_texture       = NULL;
 SDL_Texture *background_overlay       = NULL;
+SDL_Texture *vignette_texture           = NULL;
+SDL_Texture *brand_texture              = NULL;
+SDL_Rect brand_rect                     = { 48, 22, 0, 0 };
+#ifdef __unix__
+static SDL_Window *app_overlay_window = NULL;
+static SDL_Renderer *app_overlay_renderer = NULL;
+static bool app_overlay_visible = false;
+static Uint32 app_overlay_deadline = 0;
+static Uint32 app_overlay_slide_started = 0;
+static int app_overlay_width = 76;
+static int app_overlay_height = 64;
+#endif
 Menu *default_menu                    = NULL;
 Menu *current_menu                    = NULL;
 Entry *current_entry                  = NULL;
@@ -187,6 +215,18 @@ Geometry geo;
 Uint32 refresh_period;
 Uint32 delay_period;
 Uint32 repeat_period;
+static Uint32 menu_animation_started = 0;
+
+#ifdef __unix__
+static SDL_Thread *weather_thread = NULL;
+static SDL_atomic_t weather_ready;
+static char weather_result[256] = "";
+static SDL_Texture *weather_texture = NULL;
+static SDL_Rect weather_rect = { 48, 68, 0, 0 };
+static SDL_Texture *remote_pin_texture = NULL;
+static SDL_Rect remote_pin_rect = { 48, 102, 0, 0 };
+static Uint32 weather_last_update = 0;
+#endif
 
 
 // A function to initialize SDL
@@ -255,6 +295,11 @@ static void create_window()
 
     // Set background color
     set_draw_color();
+    create_vignette();
+    create_brand_label();
+#ifdef __unix__
+    create_app_overlay();
+#endif
 
 #ifdef _WIN32
     SDL_VERSION(&wm_info.version);
@@ -263,6 +308,216 @@ static void create_window()
         make_window_transparent();
 #endif
 }
+
+// Create a subtle transparent black gradient around the screen edges.
+static void create_vignette(void)
+{
+    SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(
+        0, geo.screen_width, geo.screen_height, 32, SDL_PIXELFORMAT_ARGB8888
+    );
+    if (surface == NULL) {
+        log_error("Could not create vignette surface: %s", SDL_GetError());
+        return;
+    }
+
+    if (SDL_MUSTLOCK(surface) && SDL_LockSurface(surface) < 0) {
+        log_error("Could not lock vignette surface: %s", SDL_GetError());
+        SDL_FreeSurface(surface);
+        return;
+    }
+
+    for (int y = 0; y < geo.screen_height; y++) {
+        float ny = (2.0f * (float)y / (float)(geo.screen_height - 1)) - 1.0f;
+        Uint32 *row = (Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
+        for (int x = 0; x < geo.screen_width; x++) {
+            float nx = (2.0f * (float)x / (float)(geo.screen_width - 1)) - 1.0f;
+            /* Radial falloff keeps the centre clear and makes the corners
+               noticeably darker than the middle of each edge. */
+            float radius = SDL_sqrtf((nx * nx + ny * ny) * 0.5f);
+            float t = (radius - 0.48f) / 0.52f;
+            if (t < 0.0f) t = 0.0f;
+            if (t > 1.0f) t = 1.0f;
+            float smooth = t * t * (3.0f - 2.0f * t);
+            Uint8 alpha = (Uint8)(178.0f * smooth);
+            row[x] = SDL_MapRGBA(surface->format, 0, 0, 0, alpha);
+        }
+    }
+
+    if (SDL_MUSTLOCK(surface))
+        SDL_UnlockSurface(surface);
+
+    vignette_texture = load_texture(surface);
+    if (vignette_texture != NULL)
+        SDL_SetTextureBlendMode(vignette_texture, SDL_BLENDMODE_BLEND);
+}
+
+/* Material 3 surface container used behind each home-screen app tile. */
+static void draw_material_card(SDL_Rect rect)
+{
+    const int radius = 24;
+    const SDL_Color surface = { 33, 31, 38, 218 };
+    SDL_SetRenderDrawColor(renderer, surface.r, surface.g, surface.b, surface.a);
+    SDL_Rect middle = { rect.x, rect.y + radius, rect.w, rect.h - radius * 2 };
+    SDL_RenderFillRect(renderer, &middle);
+    for (int row = 0; row < radius; row++) {
+        float dy = (float)(radius - row);
+        int inset = radius - (int)SDL_sqrtf((float)(radius * radius) - dy * dy);
+        SDL_Rect top = { rect.x + inset, rect.y + row, rect.w - inset * 2, 1 };
+        SDL_Rect bottom = { rect.x + inset, rect.y + rect.h - row - 1, rect.w - inset * 2, 1 };
+        SDL_RenderFillRect(renderer, &top);
+        SDL_RenderFillRect(renderer, &bottom);
+    }
+}
+
+/* Small brand label anchors the home screen without competing with the clock. */
+static void create_brand_label(void)
+{
+    SDL_Color color = { 230, 224, 233, 230 };
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(title_info.font, "FLEX LAUNCHER", color);
+    if (surface == NULL)
+        return;
+    brand_texture = SDL_CreateTextureFromSurface(renderer, surface);
+    brand_rect.w = surface->w;
+    brand_rect.h = surface->h;
+    SDL_FreeSurface(surface);
+    if (brand_texture != NULL)
+        SDL_SetTextureBlendMode(brand_texture, SDL_BLENDMODE_BLEND);
+
+#ifdef __unix__
+    const char *home = getenv("HOME");
+    if (home != NULL) {
+        char pin_path[MAX_PATH_CHARS + 1];
+        if (snprintf(pin_path, sizeof(pin_path), "%s/.config/flex-launcher/remote.pin", home) < (int)sizeof(pin_path)) {
+            FILE *pin_file = fopen(pin_path, "r");
+            if (pin_file != NULL) {
+                char pin[16] = {0};
+                if (fgets(pin, sizeof(pin), pin_file) != NULL) {
+                    pin[strcspn(pin, "\r\n")] = '\0';
+                    if (strlen(pin) == 6) {
+                        char label[64];
+                        snprintf(label, sizeof(label), "REMOTE  ·  PIN %s", pin);
+                        SDL_Color pin_color = { 208, 188, 255, 245 };
+                        SDL_Surface *pin_surface = TTF_RenderUTF8_Blended(title_info.font, label, pin_color);
+                        if (pin_surface != NULL) {
+                            remote_pin_texture = SDL_CreateTextureFromSurface(renderer, pin_surface);
+                            remote_pin_rect.w = pin_surface->w;
+                            remote_pin_rect.h = pin_surface->h;
+                            SDL_FreeSurface(pin_surface);
+                            if (remote_pin_texture != NULL)
+                                SDL_SetTextureBlendMode(remote_pin_texture, SDL_BLENDMODE_BLEND);
+                        }
+                    }
+                }
+                fclose(pin_file);
+            }
+        }
+    }
+#endif
+}
+
+#ifdef __unix__
+/* Minimal top-edge close control. The desktop pointer is shown only while
+   this panel is visible; no desktop/taskbar windows are enumerated. */
+static void create_app_overlay(void)
+{
+    app_overlay_window = SDL_CreateWindow(
+        "Flex Launcher App Switcher",
+        (geo.screen_width - app_overlay_width) / 2, 0,
+        app_overlay_width, app_overlay_height,
+        SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP |
+        SDL_WINDOW_SKIP_TASKBAR | SDL_WINDOW_TOOLTIP | SDL_WINDOW_HIDDEN
+    );
+    if (app_overlay_window == NULL) {
+        log_error("Could not create application close control: %s", SDL_GetError());
+        return;
+    }
+
+    app_overlay_renderer = SDL_CreateRenderer(app_overlay_window, -1, SDL_RENDERER_ACCELERATED);
+    if (app_overlay_renderer == NULL)
+        app_overlay_renderer = SDL_CreateRenderer(app_overlay_window, -1, SDL_RENDERER_SOFTWARE);
+    if (app_overlay_renderer == NULL) {
+        log_error("Could not create application close control renderer: %s", SDL_GetError());
+        SDL_DestroyWindow(app_overlay_window);
+        app_overlay_window = NULL;
+        return;
+    }
+    SDL_SetRenderDrawBlendMode(app_overlay_renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetWindowOpacity(app_overlay_window, 0.97f);
+}
+
+static void update_app_overlay(void)
+{
+    if (app_overlay_window == NULL)
+        return;
+
+    if (!state.application_running) {
+        if (app_overlay_visible) {
+            SDL_HideWindow(app_overlay_window);
+            app_overlay_visible = false;
+        }
+        SDL_ShowCursor(SDL_DISABLE);
+        return;
+    }
+
+    int mouse_x = 0, mouse_y = 0;
+    SDL_GetGlobalMouseState(&mouse_x, &mouse_y);
+    int panel_x = (geo.screen_width - app_overlay_width) / 2;
+    bool over_panel = mouse_x >= panel_x && mouse_x < panel_x + app_overlay_width &&
+                      mouse_y >= 0 && mouse_y < app_overlay_height;
+
+    if (mouse_y <= 4) {
+        app_overlay_deadline = SDL_GetTicks() + 1800;
+        if (!app_overlay_visible) {
+            SDL_SetWindowPosition(app_overlay_window, panel_x, -app_overlay_height);
+            SDL_ShowWindow(app_overlay_window);
+            app_overlay_visible = true;
+            app_overlay_slide_started = SDL_GetTicks();
+        }
+    } else if (over_panel) {
+        app_overlay_deadline = SDL_GetTicks() + 700;
+    } else if (app_overlay_visible &&
+               (Sint32)(SDL_GetTicks() - app_overlay_deadline) >= 0) {
+        SDL_HideWindow(app_overlay_window);
+        app_overlay_visible = false;
+    }
+
+    if (!app_overlay_visible) {
+        SDL_ShowCursor(SDL_DISABLE);
+        return;
+    }
+
+    SDL_ShowCursor(SDL_ENABLE);
+    Uint32 elapsed = SDL_GetTicks() - app_overlay_slide_started;
+    float t = elapsed >= 220 ? 1.0f : (float)elapsed / 220.0f;
+    float eased = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+    int slide_y = -app_overlay_height + (int)(app_overlay_height * eased + 0.5f);
+    SDL_SetWindowPosition(app_overlay_window, panel_x, slide_y);
+
+    SDL_SetRenderDrawColor(app_overlay_renderer, 33, 31, 38, 250);
+    SDL_RenderClear(app_overlay_renderer);
+
+    SDL_Rect close_button = { 14, 9, 48, 46 };
+    SDL_SetRenderDrawColor(app_overlay_renderer, 166, 48, 57, 255);
+    SDL_RenderFillRect(app_overlay_renderer, &close_button);
+    SDL_SetRenderDrawColor(app_overlay_renderer, 255, 255, 255, 255);
+    SDL_RenderDrawLine(app_overlay_renderer, 29, 21, 47, 43);
+    SDL_RenderDrawLine(app_overlay_renderer, 47, 21, 29, 43);
+    SDL_RenderPresent(app_overlay_renderer);
+}
+
+static void destroy_app_overlay(void)
+{
+    if (app_overlay_renderer != NULL) {
+        SDL_DestroyRenderer(app_overlay_renderer);
+        app_overlay_renderer = NULL;
+    }
+    if (app_overlay_window != NULL) {
+        SDL_DestroyWindow(app_overlay_window);
+        app_overlay_window = NULL;
+    }
+}
+
+#endif
 
 // A function to initialize the SDL_image library
 static void init_sdl_image()
@@ -326,7 +581,29 @@ static void cleanup()
     SDL_WaitThread(Slideshowhread, NULL);
     SDL_WaitThread(clock_thread, NULL);
     
+#ifdef __unix__
+    if (weather_thread != NULL)
+        SDL_WaitThread(weather_thread, NULL);
+    if (weather_texture != NULL)
+        SDL_DestroyTexture(weather_texture);
+    if (remote_pin_texture != NULL)
+        SDL_DestroyTexture(remote_pin_texture);
+#endif
+
+    // Destroy the auxiliary application control window before SDL shuts down.
+#ifdef __unix__
+    destroy_app_overlay();
+#endif
+
     // Destroy renderer and window
+    if (vignette_texture != NULL) {
+        SDL_DestroyTexture(vignette_texture);
+        vignette_texture = NULL;
+    }
+    if (brand_texture != NULL) {
+        SDL_DestroyTexture(brand_texture);
+        brand_texture = NULL;
+    }
     if (renderer != NULL) {
         SDL_DestroyRenderer(renderer);
         renderer = NULL;
@@ -573,6 +850,7 @@ static int load_menu(Menu *menu, bool set_back_menu, bool reset_position)
     Menu *previous_menu = current_menu;
 
     current_menu = menu;
+    menu_animation_started = SDL_GetTicks();
     log_debug("Loading menu '%s'", current_menu->name);
 
     // Return error if the menu doesn't contain entires
@@ -768,6 +1046,10 @@ static void draw_screen()
         if (config.background_overlay)
             SDL_RenderCopy(renderer, background_overlay, NULL, NULL);
 
+        // Apply subtle vignette over the wallpaper, beneath all launcher text and icons.
+        if (vignette_texture != NULL)
+            SDL_RenderCopy(renderer, vignette_texture, NULL, NULL);
+
         // Draw scroll indicators
         if (config.scroll_indicators &&
         (current_menu->page*config.max_buttons + (unsigned int) geo.num_buttons) <= (current_menu->num_entries - 1))
@@ -776,12 +1058,37 @@ static void draw_screen()
         if (config.scroll_indicators && current_menu->page > 0)
             SDL_RenderCopyEx(renderer, scroll->texture, NULL, &scroll->rect_left, 0, NULL, SDL_FLIP_HORIZONTAL);
 
+#ifdef __unix__
+        if (weather_texture != NULL)
+            SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
+        if (remote_pin_texture != NULL)
+            SDL_RenderCopy(renderer, remote_pin_texture, NULL, &remote_pin_rect);
+#endif
+
         // Draw clock
         if (config.clock_enabled) {
             SDL_RenderCopy(renderer, clk->time_texture, NULL, &clk->time_rect);
             if (config.clock_show_date)
                 SDL_RenderCopy(renderer, clk->date_texture, NULL, &clk->date_rect);
         }
+
+        // Material 3 app surfaces: calm, rounded containers beneath each tile.
+        Entry *card_entry = current_menu->root_entry;
+        for (int i = 0; i < geo.num_buttons; i++) {
+            int title_height = config.titles_enabled ? card_entry->text_rect.h : 0;
+            SDL_Rect card = {
+                card_entry->icon_rect.x - 14,
+                card_entry->icon_rect.y - 14,
+                card_entry->icon_rect.w + 28,
+                card_entry->icon_rect.h + title_height + config.title_padding + 28
+            };
+            draw_material_card(card);
+            card_entry = card_entry->next;
+        }
+
+        // Draw brand label and weather below it.
+        if (brand_texture != NULL)
+            SDL_RenderCopy(renderer, brand_texture, NULL, &brand_rect);
 
         // Draw highlight
         if (config.highlight)
@@ -794,11 +1101,34 @@ static void draw_screen()
         // Draw buttons
         Entry *entry = current_menu->root_entry;
         SDL_Texture *icon;
+        Uint32 animation_elapsed = SDL_GetTicks() - menu_animation_started;
         for (int i = 0; i < geo.num_buttons; i++) {
             icon = (entry->icon_selected != NULL && i == (int) current_menu->highlight_position) ? entry->icon_selected : entry->icon;
-            SDL_RenderCopy(renderer, icon, NULL, &entry->icon_rect);
-            if (config.titles_enabled)
+            Uint32 item_elapsed = animation_elapsed > (Uint32)(i * 42) ? animation_elapsed - (Uint32)(i * 42) : 0;
+            float progress = item_elapsed >= 260 ? 1.0f : (float)item_elapsed / 260.0f;
+            float eased = 1.0f - (1.0f - progress) * (1.0f - progress) * (1.0f - progress);
+            Uint8 alpha = (Uint8)(255.0f * eased);
+            float scale = 0.94f + 0.06f * eased;
+            /* Selected tile gets a restrained spring/bounce animation.
+               While an application starts, the same pulse acts as a loading cue. */
+            if (i == (int)current_menu->highlight_position) {
+                float phase = (float)(SDL_GetTicks() % 920) / 920.0f;
+                float bounce = SDL_fabsf(SDL_sinf(phase * 6.2831853f));
+                scale *= 1.0f + (state.application_launching ? 0.075f : 0.035f) * bounce;
+            }
+            SDL_Rect animated_icon = entry->icon_rect;
+            animated_icon.w = (int)(entry->icon_rect.w * scale);
+            animated_icon.h = (int)(entry->icon_rect.h * scale);
+            animated_icon.x += (entry->icon_rect.w - animated_icon.w) / 2;
+            animated_icon.y += (entry->icon_rect.h - animated_icon.h) / 2;
+            SDL_SetTextureAlphaMod(icon, alpha);
+            SDL_RenderCopy(renderer, icon, NULL, &animated_icon);
+            SDL_SetTextureAlphaMod(icon, 255);
+            if (config.titles_enabled) {
+                SDL_SetTextureAlphaMod(entry->title_texture, alpha);
                 SDL_RenderCopy(renderer, entry->title_texture, NULL, &entry->text_rect);
+                SDL_SetTextureAlphaMod(entry->title_texture, 255);
+            }
             entry = entry-> next;
         }
 
@@ -817,6 +1147,146 @@ static void draw_screen()
             SDL_Delay(refresh_period - elapsed);
     }
 }
+
+
+#ifdef __unix__
+/* Store user wallpaper selection outside /usr/share so package upgrades preserve it. */
+static bool wallpaper_settings_path(char *path, size_t size)
+{
+    const char *home = getenv("HOME");
+    if (home == NULL || *home == '\0')
+        return false;
+    char directory[MAX_PATH_CHARS + 1];
+    if (snprintf(directory, sizeof(directory), "%s/.config", home) >= (int) sizeof(directory))
+        return false;
+    mkdir(directory, 0700);
+    if (snprintf(directory, sizeof(directory), "%s/.config/flex-launcher", home) >= (int) sizeof(directory))
+        return false;
+    mkdir(directory, 0700);
+    return snprintf(path, size, "%s/wallpaper.path", directory) < (int) size;
+}
+
+static void load_saved_wallpaper(void)
+{
+    char path[MAX_PATH_CHARS + 1];
+    char image[MAX_PATH_CHARS + 1];
+    if (!wallpaper_settings_path(path, sizeof(path)))
+        return;
+    FILE *file = fopen(path, "r");
+    if (file == NULL)
+        return;
+    if (fgets(image, sizeof(image), file) != NULL) {
+        image[strcspn(image, "\r\n")] = '\0';
+        if (*image != '\0' && file_exists(image)) {
+            free(config.background_image);
+            config.background_image = strdup(image);
+            config.background_mode = BACKGROUND_IMAGE;
+        }
+    }
+    fclose(file);
+}
+
+static int weather_fetch_thread(void *data)
+{
+    UNUSED(data);
+    char output[256] = {0};
+    FILE *pipe = popen(
+        "city_file=\"${XDG_CONFIG_HOME:-$HOME/.config}/flex-launcher/weather.city\"; "
+        "city=$(cat \"$city_file\" 2>/dev/null || true); "
+        "if [ -z \"$city\" ]; then city=$(curl -fsS --max-time 4 https://ipapi.co/city/ 2>/dev/null || true); fi; "
+        "if [ -n \"$city\" ]; then "
+        "encoded=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' \"$city\"); "
+        "curl -fsS --max-time 8 \"https://wttr.in/$encoded?format=%l|%t|%C\" 2>/dev/null; "
+        "else curl -fsS --max-time 8 'https://wttr.in/?format=%l|%t|%C' 2>/dev/null; fi", "r");
+    if (pipe != NULL) {
+        if (fgets(output, sizeof(output), pipe) != NULL)
+            output[strcspn(output, "\r\n")] = '\0';
+        pclose(pipe);
+    }
+    if (output[0] != '\0')
+        copy_string(weather_result, output, sizeof(weather_result));
+    else
+        copy_string(weather_result, "Weather unavailable", sizeof(weather_result));
+    SDL_AtomicSet(&weather_ready, 1);
+    return 0;
+}
+
+static void start_weather_update(void)
+{
+    if (weather_thread == NULL && (weather_last_update == 0 ||
+        SDL_GetTicks() - weather_last_update > 900000)) {
+        SDL_AtomicSet(&weather_ready, 0);
+        weather_thread = SDL_CreateThread(weather_fetch_thread, "Weather", NULL);
+        weather_last_update = SDL_GetTicks();
+    }
+}
+
+static void update_weather(void)
+{
+    start_weather_update();
+    if (weather_thread != NULL && SDL_AtomicGet(&weather_ready)) {
+        SDL_WaitThread(weather_thread, NULL);
+        weather_thread = NULL;
+        if (weather_texture != NULL)
+            SDL_DestroyTexture(weather_texture);
+        SDL_Color color = {255, 242, 247, 255};
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(title_info.font, weather_result, color);
+        if (surface != NULL) {
+            weather_texture = SDL_CreateTextureFromSurface(renderer, surface);
+            weather_rect.w = surface->w;
+            weather_rect.h = surface->h;
+            SDL_FreeSurface(surface);
+        }
+    }
+}
+
+static void choose_wallpaper(void)
+{
+    char selected[MAX_PATH_CHARS + 1] = {0};
+    char settings_path[MAX_PATH_CHARS + 1];
+    SDL_HideWindow(window);
+    FILE *picker = popen("zenity --file-selection --title='Choose wallpaper' --file-filter='Image files | *.png *.jpg *.jpeg *.webp *.bmp'", "r");
+    if (picker == NULL) {
+        SDL_ShowWindow(window);
+        log_error("Could not start wallpaper picker (install zenity)");
+        return;
+    }
+    if (fgets(selected, sizeof(selected), picker) != NULL)
+        selected[strcspn(selected, "\r\n")] = '\0';
+    int picker_status = pclose(picker);
+    SDL_ShowWindow(window);
+    SDL_RaiseWindow(window);
+    if (picker_status != 0 || *selected == '\0')
+        return;
+
+    SDL_Texture *new_background = load_texture_from_file(selected);
+    if (new_background == NULL)
+        return;
+
+    if (config.background_mode == BACKGROUND_SLIDESHOW)
+        quit_slideshow();
+    if (background_texture != NULL)
+        SDL_DestroyTexture(background_texture);
+    background_texture = new_background;
+    free(config.background_image);
+    config.background_image = strdup(selected);
+    config.background_mode = BACKGROUND_IMAGE;
+    set_draw_color();
+
+    if (wallpaper_settings_path(settings_path, sizeof(settings_path))) {
+        FILE *file = fopen(settings_path, "w");
+        if (file != NULL) {
+            fprintf(file, "%s\n", selected);
+            fclose(file);
+        }
+        else
+            log_error("Could not save wallpaper setting to %s", settings_path);
+    }
+}
+#else
+static void load_saved_wallpaper(void) {}
+static void choose_wallpaper(void) {}
+#endif
 
 // A function to execute the user's command
 static void execute_command(const char *command)
@@ -846,16 +1316,38 @@ static void execute_command(const char *command)
             execute_command(current_entry->cmd);
         else if (!strcmp(special_command, SCMD_HOME))
             load_menu(default_menu, false, true);
-        else if (!strcmp(special_command, SCMD_BACK))
-            load_back_menu(current_menu);
+        else if (!strcmp(special_command, SCMD_BACK)) {
+#ifdef __unix__
+            if (state.application_running)
+                start_process("wmctrl -c :ACTIVE:", false);
+            else
+#endif
+                load_back_menu(current_menu);
+        }
         else if (!strcmp(special_command, SCMD_QUIT))
             quit(EXIT_SUCCESS);
-        else if (!strcmp(special_command, SCMD_SHUTDOWN))
-            scmd_shutdown();
+        else if (!strcmp(special_command, SCMD_SHUTDOWN)) {
+            const SDL_MessageBoxButtonData buttons[] = {
+                { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Cancel" },
+                { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Shut down" }
+            };
+            const SDL_MessageBoxData message = {
+                SDL_MESSAGEBOX_WARNING, window, "Confirm shutdown",
+                "The computer will shut down. Save your work first.",
+                2, buttons, NULL
+            };
+            int selected = 0;
+            if (SDL_ShowMessageBox(&message, &selected) == 0 && selected == 1)
+                scmd_shutdown();
+        }
         else if (!strcmp(special_command, SCMD_RESTART))
             scmd_restart();
         else if (!strcmp(special_command, SCMD_SLEEP))
             scmd_sleep();
+        else if (!strcmp(special_command, SCMD_WALLPAPER))
+            choose_wallpaper();
+        else if (!strcmp(special_command, ":desktop"))
+            SDL_MinimizeWindow(window);
     }
 
     // Launch external application
@@ -967,6 +1459,11 @@ static void poll_gamepad()
     int value_multiplier; // Handles positive or negative axis
     bool pressed;
     for (GamepadControl *i = gamepad_controls; i != NULL; i = i->next) {
+        // While an external application is active, only allow the Back mapping.
+        if (state.application_running && strcmp(i->cmd, SCMD_BACK) != 0) {
+            i->repeat = 0;
+            continue;
+        }
         pressed = false;
         for (Gamepad *gamepad = gamepads; gamepad != NULL; gamepad = gamepad->next) {
 
@@ -1144,8 +1641,8 @@ static void update_clock(bool block)
 
 static inline void pre_launch()
 {
-    if (gamepads != NULL)
-        disconnect_gamepad(-1, true, false);
+// Keep gamepad controllers open while external applications are active.
+// This allows the launcher to receive the configured Back button.
 
 // Initialize exit hotkey for Windows
 #ifdef _WIN32
@@ -1161,8 +1658,6 @@ static inline void post_launch()
     ticks.last_input = ticks.main;
 
     // Post-application updates
-    if (config.gamepad_enabled)
-        connect_gamepad(-1, true, false);
     if (config.clock_enabled)
         update_clock(true);
     if (config.background_mode == BACKGROUND_SLIDESHOW)
@@ -1220,6 +1715,7 @@ int main(int argc, char *argv[])
     // Parse config file for settings and menu entries
     parse_config_file(config_file_path);
     free(config_file_path);
+    load_saved_wallpaper();
 
     // Get default menu
     if (config.default_menu == NULL)
@@ -1367,6 +1863,20 @@ int main(int argc, char *argv[])
                     break;
                 
                 case SDL_MOUSEBUTTONDOWN:
+#ifdef __unix__
+                    if (app_overlay_window != NULL &&
+                        event.button.windowID == SDL_GetWindowID(app_overlay_window)) {
+                        if (event.button.button == SDL_BUTTON_LEFT &&
+                            event.button.x >= 14 && event.button.x <= 62 &&
+                            event.button.y >= 9 && event.button.y <= 55) {
+                            SDL_HideWindow(app_overlay_window);
+                            app_overlay_visible = false;
+                            SDL_ShowCursor(SDL_DISABLE);
+                            start_process("wmctrl -c :ACTIVE:", false);
+                        }
+                        break;
+                    }
+#endif
                     if (config.mouse_select && event.button.button == SDL_BUTTON_LEFT) {
                         ticks.last_input = ticks.main;
                         execute_command(current_entry->cmd);
@@ -1377,7 +1887,7 @@ int main(int argc, char *argv[])
                     if (SDL_IsGameController(event.jdevice.which) == SDL_TRUE) {
                         log_debug("Gamepad connected with device index %i", event.jdevice.which);
                         if (config.gamepad_device < 0 || config.gamepad_device == event.jdevice.which)
-                            connect_gamepad(event.jdevice.which, !state.application_running, true);
+                            connect_gamepad(event.jdevice.which, true, true);
                     }
                     break;
 
@@ -1390,6 +1900,12 @@ int main(int argc, char *argv[])
                     break;
 
                 case SDL_WINDOWEVENT:
+#ifdef __unix__
+                    /* Ignore auxiliary overlay events; only the launcher window
+                       participates in external-application focus tracking. */
+                    if (event.window.windowID != SDL_GetWindowID(window))
+                        break;
+#endif
                     if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                         log_debug("Lost keyboard focus");
                         state.has_focus = false;
@@ -1429,16 +1945,26 @@ int main(int argc, char *argv[])
             log_debug("Application finished");
         }
 
+        // Keep the edge-triggered close control responsive above fullscreen apps.
+#ifdef __unix__
+        update_app_overlay();
+#endif
+
+        // Poll the gamepad even while an external app is active so Back can close it.
+        if (gamepads != NULL)
+            poll_gamepad();
+
         // Post-event loop updates
         if (!(state.application_running || state.application_launching)) {
-            if (gamepads != NULL)
-                poll_gamepad();
             if (config.background_mode == BACKGROUND_SLIDESHOW)
                 update_slideshow();
             if (config.screensaver_enabled)
                 update_screensaver();
             if (config.clock_enabled)
                 update_clock(false);
+#ifdef __unix__
+            update_weather();
+#endif
         }
         if (state.application_launching &&
         ticks.main - ticks.application_launched > config.application_timeout) {

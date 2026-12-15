@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.18)
 project("Flex Launcher" 
   LANGUAGES C
-  VERSION 2.2.1
+  VERSION 2.2.16
   DESCRIPTION "Customizable HTPC Application Launcher"
   HOMEPAGE_URL "https://github.com/vitalick13/flex-launcher-tv"
 )
@@ -46,6 +46,67 @@ if (UNIX)
   pkg_check_modules(SDL2_IMAGE REQUIRED IMPORTED_TARGET SDL2_image>=${MIN_SDL_IMAGE_VERSION})
   pkg_check_modules(SDL2_TTF REQUIRED IMPORTED_TARGET SDL2_ttf>=${MIN_SDL_TTF_VERSION})
   pkg_check_modules(INIH REQUIRED IMPORTED_TARGET inih)
+
+  # Validate the small Python and shell helpers during configure, not at runtime.
+  find_program(PYTHON3_EXECUTABLE python3)
+  if (PYTHON3_EXECUTABLE)
+    execute_process(
+      COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,sys; [compile(pathlib.Path(p).read_text(encoding='utf-8'), p, 'exec') for p in sys.argv[1:]]"
+        "${PROJECT_SOURCE_DIR}/scripts/manage-websites.sh"
+        "${PROJECT_SOURCE_DIR}/remote/remote_server.py"
+      RESULT_VARIABLE PYTHON_SYNTAX_RESULT
+      ERROR_VARIABLE PYTHON_SYNTAX_ERROR
+    )
+    if (NOT PYTHON_SYNTAX_RESULT EQUAL 0)
+      message(FATAL_ERROR "Python helper syntax check failed: ${PYTHON_SYNTAX_ERROR}")
+    endif ()
+
+    execute_process(
+      COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,re,sys; p=pathlib.Path(sys.argv[1]); m=re.search(r\"(?s)python3 .*?<<'PY'\\n(.*?)\\nPY\",p.read_text(encoding='utf-8')); assert m, 'embedded Python block not found'; compile(m.group(1),str(p),'exec')"
+        "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
+      RESULT_VARIABLE ADD_WEBSITE_PYTHON_RESULT
+      ERROR_VARIABLE ADD_WEBSITE_PYTHON_ERROR
+    )
+    if (NOT ADD_WEBSITE_PYTHON_RESULT EQUAL 0)
+      message(FATAL_ERROR "Add Website Python syntax check failed: ${ADD_WEBSITE_PYTHON_ERROR}")
+    endif ()
+  endif ()
+
+  execute_process(
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
+    RESULT_VARIABLE ADD_WEBSITE_SHELL_RESULT
+    ERROR_VARIABLE ADD_WEBSITE_SHELL_ERROR
+  )
+  if (NOT ADD_WEBSITE_SHELL_RESULT EQUAL 0)
+    message(FATAL_ERROR "Add Website shell syntax check failed: ${ADD_WEBSITE_SHELL_ERROR}")
+  endif ()
+
+  execute_process(
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
+    RESULT_VARIABLE START_WRAPPER_SYNTAX_RESULT
+    ERROR_VARIABLE START_WRAPPER_SYNTAX_ERROR
+  )
+  if (NOT START_WRAPPER_SYNTAX_RESULT EQUAL 0)
+    message(FATAL_ERROR "Launcher wrapper syntax check failed: ${START_WRAPPER_SYNTAX_ERROR}")
+  endif ()
+
+  execute_process(
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/set-weather-location.sh"
+    RESULT_VARIABLE WEATHER_WRAPPER_SYNTAX_RESULT
+    ERROR_VARIABLE WEATHER_WRAPPER_SYNTAX_ERROR
+  )
+  if (NOT WEATHER_WRAPPER_SYNTAX_RESULT EQUAL 0)
+    message(FATAL_ERROR "Weather wrapper syntax check failed: ${WEATHER_WRAPPER_SYNTAX_ERROR}")
+  endif ()
+
+  execute_process(
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
+    RESULT_VARIABLE REMOTE_WRAPPER_SYNTAX_RESULT
+    ERROR_VARIABLE REMOTE_WRAPPER_SYNTAX_ERROR
+  )
+  if (NOT REMOTE_WRAPPER_SYNTAX_RESULT EQUAL 0)
+    message(FATAL_ERROR "Remote wrapper syntax check failed: ${REMOTE_WRAPPER_SYNTAX_ERROR}")
+  endif ()
 endif ()
 
 # Find dependencies - Windows
@@ -155,7 +216,7 @@ if (UNIX)
     if (NOT CPACK_DEBIAN_PACKAGE_ARCHITECTURE)
       set (CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
     endif ()
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl2-2.0-0 (>= ${MIN_SDL_VERSION}), libsdl2-image-2.0-0 (>= ${MIN_SDL_IMAGE_VERSION}), libsdl2-ttf-2.0-0 (>= ${MIN_SDL_TTF_VERSION}), libc6 (>= ${MIN_GLIBC_VERSION}), libinih1")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl2-2.0-0 (>= ${MIN_SDL_VERSION}), libsdl2-image-2.0-0 (>= ${MIN_SDL_IMAGE_VERSION}), libsdl2-ttf-2.0-0 (>= ${MIN_SDL_TTF_VERSION}), libc6 (>= ${MIN_GLIBC_VERSION}), libinih1, zenity, python3, curl, fontconfig, wmctrl, x11-utils, xdotool, xclip, x11-xserver-utils, pulseaudio-utils")
     set(CPACK_DEBIAN_PACKAGE_MAINTAINER "vitalick13")
     set(CPACK_DEBIAN_PACKAGE_SECTION "video")
     set(CPACK_DEBIAN_ARCHIVE_TYPE "gnutar")
@@ -192,7 +253,21 @@ endif ()
 # Installation - Common
 install(TARGETS ${EXECUTABLE_TITLE} DESTINATION "${INSTALL_DIR_BIN}")
 install(FILES "${PROJECT_BINARY_DIR}/install/config.ini" DESTINATION "${INSTALL_DIR_CONFIGFILE}")
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets" DESTINATION "${INSTALL_DIR_ASSETS}")
+if (UNIX)
+  install(PROGRAMS
+    "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
+    "${PROJECT_SOURCE_DIR}/scripts/manage-websites.sh"
+    "${PROJECT_SOURCE_DIR}/scripts/set-weather-location.sh"
+    "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
+    "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/share/${EXECUTABLE_TITLE}/scripts"
+  )
+  install(FILES "${PROJECT_SOURCE_DIR}/config/flex-launcher-autostart.desktop"
+    DESTINATION "/etc/xdg/autostart"
+  )
+  install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets" DESTINATION "${INSTALL_DIR_ASSETS}")
+  install(DIRECTORY "${PROJECT_SOURCE_DIR}/remote" DESTINATION "${INSTALL_DIR_SHARE}")
+endif ()
 if (PACKAGE)
   set(CPACK_PACKAGE_NAME ${EXECUTABLE_TITLE})
   set(CPACK_GENERATOR ${PACKAGE})

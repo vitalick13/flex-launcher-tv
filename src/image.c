@@ -415,5 +415,7 @@ int load_font(TextInfo *info, const char *default_font)
             return 1;
         }
     }
+    if (info->font != NULL)
+        TTF_SetFontStyle(info->font, TTF_STYLE_BOLD);
     return 0;
 }

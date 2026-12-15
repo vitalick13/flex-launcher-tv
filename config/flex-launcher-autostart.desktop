@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Flex Launcher TV
+Comment=Fullscreen TV launcher
+Exec=/usr/share/flex-launcher/scripts/start-flex-launcher.sh
+TryExec=/usr/bin/flex-launcher
+Icon=flex-launcher
+Terminal=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=3
+OnlyShowIn=XFCE;

@@ -1,3 +1,29 @@
+## v2.2.16
+- Fixed website selection in Manage Websites across Zenity output formats; edit, delete-one and delete-duplicates now resolve the selected Entry ID consistently.
+- Initialize the per-user configuration on first launch so website cards appear immediately without restarting the launcher.
+- Move Wallpaper, Add Website and Manage Websites into Settings; add a configurable Weather location action.
+- Weather now uses the selected city or automatically resolves the city from IP geolocation instead of displaying raw coordinates.
+- Apply bold styling to all launcher text and add a subtle spring animation to the selected tile, with a stronger loading pulse while an app starts.
+- Remote drag now starts only after a stationary 720 ms hold; any pointer movement cancels the hold timer.
+
+v2.2.15 (2026-12-15)
+- Replace unreliable application tabs with a close-only top overlay and restore the pointer while it is visible
+- Add an explicit shutdown confirmation dialog
+- Display the LAN remote pairing PIN below the weather label
+- Improve touch remote gestures: two-finger tap for right click, longer drag hold, and left/right launcher navigation keys
+- Add automatic Simple Icons brand logos for popular websites and preserve custom icons while editing
+- Prevent duplicate website cards and add one-action cleanup for duplicate URLs
+- Keep Add Website and Manage Websites only inside the System menu
+- Add subtle staggered fade/scale transitions when opening launcher menus
+
+v2.2.14 (2026-12-15)
+- Add a Material 3 dark home-screen treatment with rounded app surfaces and Inter typography
+- Add a PIN-protected LAN touch remote with pointer movement, drag, two-finger scrolling and four-finger text entry
+- Add quick controls for volume, media, display gamma and window navigation
+- Replace fork-specific utility icons with high-resolution Material Symbols Rounded SVG assets
+- Repair website management so duplicate cards can be edited or removed individually
+- Migrate previous default theme values while preserving user customizations
+
 v2.2 (2024-11-24)
 - Make application timeout configurable
 - Add WrapEntries feature
