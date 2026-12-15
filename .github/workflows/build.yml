@@ -174,7 +174,6 @@ jobs:
         run: |
           LOOPBACK=$(sudo losetup -f -P --show rpi.img)
           sudo mount ${LOOPBACK}p2 -o rw root
-          sudo cp /usr/bin/qemu-aarch64-static root/usr/bin
           sudo cp -r ${{env.REPO_TITLE}} root
           sudo cp rpi root/usr/bin
           sudo chroot root rpi
