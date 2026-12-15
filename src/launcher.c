@@ -284,6 +284,48 @@ static void create_window()
 #endif
 }
 
+// Create a subtle transparent black gradient around the screen edges.
+static void create_vignette(void)
+{
+    SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(
+        0, geo.screen_width, geo.screen_height, 32, SDL_PIXELFORMAT_ARGB8888
+    );
+    if (surface == NULL) {
+        log_error("Could not create vignette surface: %s", SDL_GetError());
+        return;
+    }
+
+    if (SDL_MUSTLOCK(surface) && SDL_LockSurface(surface) < 0) {
+        log_error("Could not lock vignette surface: %s", SDL_GetError());
+        SDL_FreeSurface(surface);
+        return;
+    }
+
+    for (int y = 0; y < geo.screen_height; y++) {
+        float ny = (2.0f * (float)y / (float)(geo.screen_height - 1)) - 1.0f;
+        Uint32 *row = (Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
+        for (int x = 0; x < geo.screen_width; x++) {
+            float nx = (2.0f * (float)x / (float)(geo.screen_width - 1)) - 1.0f;
+            float ax = nx < 0.0f ? -nx : nx;
+            float ay = ny < 0.0f ? -ny : ny;
+            float edge = ax > ay ? ax : ay;
+            float t = (edge - 0.38f) / 0.62f;
+            if (t < 0.0f) t = 0.0f;
+            if (t > 1.0f) t = 1.0f;
+            float smooth = t * t * (3.0f - 2.0f * t);
+            Uint8 alpha = (Uint8)(105.0f * smooth);
+            row[x] = SDL_MapRGBA(surface->format, 0, 0, 0, alpha);
+        }
+    }
+
+    if (SDL_MUSTLOCK(surface))
+        SDL_UnlockSurface(surface);
+
+    vignette_texture = load_texture(surface);
+    if (vignette_texture != NULL)
+        SDL_SetTextureBlendMode(vignette_texture, SDL_BLENDMODE_BLEND);
+}
+
 // A function to initialize the SDL_image library
 static void init_sdl_image()
 {
