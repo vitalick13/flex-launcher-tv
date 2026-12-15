@@ -158,7 +158,7 @@ if main and system:
         begin, finish = section
         for index in range(begin + 1, finish):
             for key, (old_value, new_value) in settings.items():
-                match = re.match(r"^(\s*" + re.escape(key) + r"\s*=\s*)(.*?)(\\s*(?:#.*)?)$", lines[index])
+                match = re.match(r"^(\s*" + re.escape(key) + r"\s*=\s*)(.*?)(\s+#.*)?$", lines[index])
                 if match and match.group(2).strip().lower() == old_value.lower():
                     lines[index] = match.group(1) + new_value + match.group(3) + "\n"
 
