@@ -2,7 +2,7 @@
 """Resolve website/app icons from the bundled offline brand pack."""
 from pathlib import Path
 from urllib.parse import urlsplit
-import os, re, sys
+import sys
 
 ROOT = Path("/usr/share/flex-launcher/assets/icons")
 BRANDS = ROOT / "brands"
@@ -44,7 +44,7 @@ ALIASES = {
     "yandex.ru":"yandex", "yandex.com":"yandex", "mail.yandex.ru":"yandex",
     "mail.ru":"maildotru", "e.mail.ru":"maildotru", "proton.me":"protonmail",
     "protonmail.com":"protonmail", "icloud.com":"icloud", "dropbox.com":"dropbox",
-    "drive.google.com":"googledrive", "mega.nz":"mega", "box.com":"box",
+    "mega.nz":"mega", "box.com":"box",
     # Gaming
     "steampowered.com":"steam", "steamcommunity.com":"steam", "store.steampowered.com":"steam",
     "epicgames.com":"epicgames", "roblox.com":"roblox", "minecraft.net":"minecraft",
@@ -69,7 +69,7 @@ TITLE_ALIASES = {
     "telegram k":"telegram", "web telegram":"telegram",
     "vk":"vk", "вконтакте":"vk", "вк":"vk",
     "кинопоиск":"kinopoisk", "kinopoisk":"kinopoisk",
-    "spotify":"spotify", "chatgpt":"openai", "openai":"openai",
+    "spotify":"spotify",
 }
 def resolve(url, title=""):
     parsed = urlsplit(url if "://" in url else "https://" + url)
