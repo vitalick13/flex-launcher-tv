@@ -42,6 +42,9 @@ static void handle_keypress(SDL_Keysym *key);
 static void execute_command(const char *command);
 static void choose_wallpaper(void);
 static void load_saved_wallpaper(void);
+static int weather_fetch_thread(void *data);
+static void update_weather(void);
+static void start_weather_update(void);
 static void poll_gamepad(void);
 static void init_gamepad(Gamepad **gamepad, int device_index);
 static void connect_gamepad(int device_index, bool open, bool raise_error);
@@ -193,6 +196,15 @@ Uint32 refresh_period;
 Uint32 delay_period;
 Uint32 repeat_period;
 
+#ifdef __unix__
+static SDL_Thread *weather_thread = NULL;
+static SDL_atomic_t weather_ready;
+static char weather_result[256] = "";
+static SDL_Texture *weather_texture = NULL;
+static SDL_Rect weather_rect = { 48, 48, 0, 0 };
+static Uint32 weather_last_update = 0;
+#endif
+
 
 // A function to initialize SDL
 static void init_sdl()
@@ -331,6 +343,13 @@ static void cleanup()
     SDL_WaitThread(Slideshowhread, NULL);
     SDL_WaitThread(clock_thread, NULL);
     
+#ifdef __unix__
+    if (weather_thread != NULL)
+        SDL_WaitThread(weather_thread, NULL);
+    if (weather_texture != NULL)
+        SDL_DestroyTexture(weather_texture);
+#endif
+
     // Destroy renderer and window
     if (renderer != NULL) {
         SDL_DestroyRenderer(renderer);
@@ -781,6 +800,11 @@ static void draw_screen()
         if (config.scroll_indicators && current_menu->page > 0)
             SDL_RenderCopyEx(renderer, scroll->texture, NULL, &scroll->rect_left, 0, NULL, SDL_FLIP_HORIZONTAL);
 
+#ifdef __unix__
+        if (weather_texture != NULL)
+            SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
+#endif
+
         // Draw clock
         if (config.clock_enabled) {
             SDL_RenderCopy(renderer, clk->time_texture, NULL, &clk->time_rect);
@@ -859,6 +883,53 @@ static void load_saved_wallpaper(void)
         }
     }
     fclose(file);
+}
+
+static int weather_fetch_thread(void *data)
+{
+    UNUSED(data);
+    char output[256] = {0};
+    FILE *pipe = popen("curl -fsS --max-time 8 'https://wttr.in/?format=%l|%t|%C' 2>/dev/null", "r");
+    if (pipe != NULL) {
+        if (fgets(output, sizeof(output), pipe) != NULL)
+            output[strcspn(output, "\r\n")] = '\0';
+        pclose(pipe);
+    }
+    if (output[0] != '\0')
+        copy_string(weather_result, output, sizeof(weather_result));
+    else
+        copy_string(weather_result, "Weather unavailable", sizeof(weather_result));
+    SDL_AtomicSet(&weather_ready, 1);
+    return 0;
+}
+
+static void start_weather_update(void)
+{
+    if (weather_thread == NULL && (weather_last_update == 0 ||
+        SDL_GetTicks() - weather_last_update > 900000)) {
+        SDL_AtomicSet(&weather_ready, 0);
+        weather_thread = SDL_CreateThread(weather_fetch_thread, "Weather", NULL);
+        weather_last_update = SDL_GetTicks();
+    }
+}
+
+static void update_weather(void)
+{
+    start_weather_update();
+    if (weather_thread != NULL && SDL_AtomicGet(&weather_ready)) {
+        SDL_WaitThread(weather_thread, NULL);
+        weather_thread = NULL;
+        if (weather_texture != NULL)
+            SDL_DestroyTexture(weather_texture);
+        SDL_Color color = {255, 242, 247, 255};
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(title_info.font, weather_result, color);
+        if (surface != NULL) {
+            weather_texture = SDL_CreateTextureFromSurface(renderer, surface);
+            weather_rect.w = surface->w;
+            weather_rect.h = surface->h;
+            SDL_FreeSurface(surface);
+        }
+    }
 }
 
 static void choose_wallpaper(void)
@@ -1533,6 +1604,9 @@ int main(int argc, char *argv[])
                 update_screensaver();
             if (config.clock_enabled)
                 update_clock(false);
+#ifdef __unix__
+            update_weather();
+#endif
         }
         if (state.application_launching &&
         ticks.main - ticks.application_launched > config.application_timeout) {
