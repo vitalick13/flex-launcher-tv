@@ -43,7 +43,9 @@ jobs:
           name: Flex Launcher TV v2.2.1
           body: |
             Debian 12/13 x86-64 build of the Flex Launcher TV edition.
-            Includes the TV menu, Falkon web shortcuts, clock and custom visual defaults.
+            Includes the Kafka-inspired burgundy/purple theme, lower rounded app rail,
+            page arrows, Falkon shortcuts, clock and persistent launcher-window behavior.
+            Download the Kafka background separately; see docs/TV-EDITION.md.
           files: dist/*.deb
           make_latest: true
           overwrite_files: true
