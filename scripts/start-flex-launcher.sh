@@ -250,6 +250,26 @@ if main and system:
                 normalized.append(line)
         lines[st+1:en] = normalized
 
+    # Add Quick Settings to the System menu without disturbing custom actions.
+    system = bounds("System")
+    if system:
+        ss, se = system
+        system_lines = lines[ss+1:se]
+        quick_action = ":fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick"
+        if not any(quick_action in line for line in system_lines):
+            system_lines.append(
+                "Entry1=Quick Settings;/usr/share/flex-launcher/assets/icons/settings.svg;" + quick_action + "\n"
+            )
+            normalized = []
+            number = 1
+            for line in system_lines:
+                if re.match(r"^\\s*Entry\\d+\\s*=", line):
+                    normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\\n")
+                    number += 1
+                else:
+                    normalized.append(line)
+            lines[ss+1:se] = normalized
+
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 PY
