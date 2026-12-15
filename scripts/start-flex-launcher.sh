@@ -220,13 +220,13 @@ if main and system:
         airplay_command = ":fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle"
         if not any(airplay_command in line for line in main_lines):
             system_index = next((i for i, line in enumerate(main_lines)
-                                 if re.search(r";\\s*:submenu\\s+System\\s*$", line)), len(main_lines))
-            main_lines.insert(system_index, f"Entry{len(main_lines)+1}=AirPlay;/usr/share/flex-launcher/assets/icons/airplay.svg;{airplay_command}\\n")
+                                 if re.search(r";\s*:submenu\s+System\s*$", line)), len(main_lines))
+            main_lines.insert(system_index, f"Entry{len(main_lines)+1}=AirPlay;/usr/share/flex-launcher/assets/icons/airplay.svg;{airplay_command}\n")
         normalized = []
         number = 1
         for line in main_lines:
-            if re.match(r"^\\s*Entry\\d+\\s*=", line):
-                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\\n")
+            if re.match(r"^\s*Entry\d+\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
                 number += 1
             else:
                 normalized.append(line)
@@ -241,6 +241,8 @@ if main and system:
         ("Add Website", ":fork /usr/share/flex-launcher/scripts/add-website.sh"),
         ("Manage Websites", ":fork /usr/share/flex-launcher/scripts/manage-websites.sh"),
         ("Weather location", ":fork /usr/share/flex-launcher/scripts/set-weather-location.sh"),
+        ("Check updates", ":fork python3 /usr/share/flex-launcher/scripts/update-manager.py check"),
+        ("Download updates", ":fork python3 /usr/share/flex-launcher/scripts/update-manager.py download"),
     ]
     if system and settings:
         ss, se = system
