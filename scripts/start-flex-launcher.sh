@@ -208,12 +208,12 @@ if main and system:
         settings_lines = lines[st+1:en]
         for label, command in settings_actions:
             if not any(command in line for line in settings_lines):
-                settings_lines.append(f"Entry{len(settings_lines)+1}={label};/usr/share/flex-launcher/assets/icons/settings.svg;{command}\\n")
+                settings_lines.append(f"Entry{len(settings_lines)+1}={label};/usr/share/flex-launcher/assets/icons/settings.svg;{command}\n")
         normalized = []
         number = 1
         for line in settings_lines:
-            if re.match(r"^\\s*Entry\\d+\\s*=", line):
-                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\\n")
+            if re.match(r"^\s*Entry\d+\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
                 number += 1
             else:
                 normalized.append(line)
