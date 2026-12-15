@@ -273,6 +273,7 @@ if (UNIX)
     "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
     "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
     "${PROJECT_SOURCE_DIR}/scripts/system-settings.py"
+    "${PROJECT_SOURCE_DIR}/scripts/recent-apps.py"
     DESTINATION "${CMAKE_INSTALL_PREFIX}/share/${EXECUTABLE_TITLE}/scripts"
   )
   install(FILES "${PROJECT_SOURCE_DIR}/config/flex-launcher-autostart.desktop"
