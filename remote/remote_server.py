@@ -119,9 +119,23 @@ def action(payload):
             raise ValueError("Unsupported media action")
         run(["xdotool", "key", key])
     elif name == "back":
-        run(["xdotool", "key", "Escape"])
+        active = run(["xprop", "-root", "_NET_ACTIVE_WINDOW"]).stdout.decode("utf-8", "replace")
+        match = re.search(r"0x([0-9a-fA-F]+)", active)
+        active_id = match.group(1).lower() if match else ""
+        windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
+        active_title = next((line.split(None, 3)[3] for line in windows
+                             if line.split(None, 3)[0].lower().endswith(active_id)), "")
+        if active_title == "Flex Launcher" or "App Switcher" in active_title:
+            run(["xdotool", "key", "Escape"])
+        else:
+            run(["wmctrl", "-c", ":ACTIVE:"])
     elif name == "home":
-        run(["wmctrl", "-a", "Flex Launcher"])
+        windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
+        launcher_id = next((line.split(None, 3)[0] for line in windows
+                            if len(line.split(None, 3)) == 4 and
+                            line.split(None, 3)[3] == "Flex Launcher"), None)
+        if launcher_id:
+            run(["wmctrl", "-ia", launcher_id])
     elif name == "close":
         run(["wmctrl", "-c", ":ACTIVE:"])
     elif name == "state":
