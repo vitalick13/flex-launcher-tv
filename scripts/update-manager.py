@@ -35,10 +35,26 @@ def version_tuple(value):
 
 def info(message, error=False):
     if shutil.which("zenity"):
-        subprocess.run(["zenity", "--" + ("error" if error else "info"),
-                        "--title=Flex Launcher · Updates", "--width=480",
-                        "--text=" + message], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=60, check=False)
+        saved = []
+        if shutil.which("xfconf-query"):
+            panel_data = subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-lv"],
+                                        text=True, capture_output=True, check=False)
+            for line in panel_data.stdout.splitlines():
+                match = re.match(r"^(/panels/panel-\\d+/autohide-behavior)\\s+\\(int\\)\\s*=\\s*(\\d+)", line)
+                if match:
+                    path, value = match.groups()
+                    saved.append((path, value))
+                    subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-p", path, "-s", "2"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        try:
+            subprocess.run(["zenity", "--" + ("error" if error else "info"),
+                            "--title=Flex Launcher · Updates", "--width=480",
+                            "--text=" + message], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=60, check=False)
+        finally:
+            for path, value in saved:
+                subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-p", path, "-s", value],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     else:
         print(message, file=sys.stderr if error else sys.stdout)
 
