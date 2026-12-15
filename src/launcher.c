@@ -49,6 +49,10 @@ static void load_back_menu(Menu *menu);
 static void draw_screen(void);
 static void handle_keypress(SDL_Keysym *key);
 static void execute_command(const char *command);
+#ifdef __unix__
+static void record_recent_app(const char *title);
+static void refresh_dashboard_recents(void);
+#endif
 static void choose_wallpaper(void);
 static void load_saved_wallpaper(void);
 static int weather_fetch_thread(void *data);
@@ -726,6 +730,120 @@ static void handle_keypress(SDL_Keysym *key)
         }
     }
 }
+
+
+#ifdef __unix__
+/* Persist recently launched app titles in the user's config directory. */
+static bool recent_apps_path(char *path, size_t size)
+{
+    const char *home = getenv("HOME");
+    if (home == NULL || *home == '\0')
+        return false;
+    char directory[MAX_PATH_CHARS + 1];
+    if (snprintf(directory, sizeof(directory), "%s/.config", home) >= (int)sizeof(directory))
+        return false;
+    mkdir(directory, 0700);
+    if (snprintf(directory, sizeof(directory), "%s/.config/flex-launcher", home) >= (int)sizeof(directory))
+        return false;
+    mkdir(directory, 0700);
+    return snprintf(path, size, "%s/recent-apps.txt", directory) < (int)size;
+}
+
+static void record_recent_app(const char *title)
+{
+    if (title == NULL || *title == '\0')
+        return;
+    char path[MAX_PATH_CHARS + 1];
+    if (!recent_apps_path(path, sizeof(path)))
+        return;
+    char recent[4][256] = {{0}};
+    size_t count = 0;
+    FILE *file = fopen(path, "r");
+    if (file != NULL) {
+        char line[256];
+        while (count < 4 && fgets(line, sizeof(line), file) != NULL) {
+            line[strcspn(line, "\r\n")] = '\0';
+            if (*line != '\0' && strcmp(line, title) != 0) {
+                snprintf(recent[count], sizeof(recent[count]), "%s", line);
+                count++;
+            }
+        }
+        fclose(file);
+    }
+    snprintf(recent[3], sizeof(recent[3]), "%s", recent[2]);
+    snprintf(recent[2], sizeof(recent[2]), "%s", recent[1]);
+    snprintf(recent[1], sizeof(recent[1]), "%s", recent[0]);
+    snprintf(recent[0], sizeof(recent[0]), "%s", title);
+    file = fopen(path, "w");
+    if (file != NULL) {
+        for (size_t i = 0; i < 4; i++)
+            if (*recent[i] != '\0')
+                fprintf(file, "%s\n", recent[i]);
+        fclose(file);
+    }
+}
+
+/* Reorder the four Dashboard app slots from the persistent launch history. */
+static void refresh_dashboard_recents(void)
+{
+    if (default_menu == NULL)
+        return;
+    char path[MAX_PATH_CHARS + 1];
+    if (!recent_apps_path(path, sizeof(path)))
+        return;
+    FILE *file = fopen(path, "r");
+    if (file == NULL)
+        return;
+    char recent[4][256] = {{0}};
+    size_t count = 0;
+    char line[256];
+    while (count < 4 && fgets(line, sizeof(line), file) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (*line != '\0') {
+            snprintf(recent[count], sizeof(recent[count]), "%s", line);
+            count++;
+        }
+    }
+    fclose(file);
+    Menu *apps = get_menu("Apps");
+    if (apps == NULL)
+        return;
+
+    Entry *target = default_menu->first_entry;
+    for (size_t i = 0; i < count && target != NULL && i < 4; i++, target = target->next) {
+        Entry *source = apps->first_entry;
+        while (source != NULL && strcmp(source->title, recent[i]) != 0)
+            source = source->next;
+        if (source == NULL || source == target)
+            continue;
+
+        char *title = strdup(source->title);
+        char *icon_path = strdup(source->icon_path);
+        char *selected_path = source->icon_selected_path ? strdup(source->icon_selected_path) : NULL;
+        char *command = strdup(source->cmd);
+        if (title == NULL || icon_path == NULL || command == NULL) {
+            free(title); free(icon_path); free(selected_path); free(command);
+            continue;
+        }
+        if (target->icon) SDL_DestroyTexture(target->icon);
+        if (target->icon_selected) SDL_DestroyTexture(target->icon_selected);
+        if (target->title_texture) SDL_DestroyTexture(target->title_texture);
+        free(target->title);
+        free(target->icon_path);
+        free(target->icon_selected_path);
+        free(target->cmd);
+        target->title = title;
+        target->icon_path = icon_path;
+        target->icon_selected_path = selected_path;
+        target->cmd = command;
+        target->icon = NULL;
+        target->icon_selected = NULL;
+        target->title_texture = NULL;
+        target->title_offset = 0;
+        default_menu->rendered = false;
+    }
+}
+#endif
 
 // A function to quit the slideshow mode in case of error or program exit
 void quit_slideshow()
@@ -1505,6 +1623,9 @@ static void execute_command(const char *command)
     else {
         SDL_Delay(50);
         if (start_process(cmd, true)) {
+#ifdef __unix__
+            record_recent_app(current_entry->title);
+#endif
             state.application_launching = true;
             ticks.application_launched = ticks.main;
             if (config.on_launch == ON_LAUNCH_BLANK)
@@ -1808,6 +1929,13 @@ static inline void post_launch()
     ticks.main = SDL_GetTicks();
     ticks.last_input = ticks.main;
 
+    // Refresh Dashboard favourites from the persistent launch history.
+#ifdef __unix__
+    refresh_dashboard_recents();
+    if (current_menu == default_menu)
+        load_menu(default_menu, false, true);
+#endif
+
     // Post-application updates
     if (config.clock_enabled)
         update_clock(true);
@@ -1988,6 +2116,11 @@ int main(int argc, char *argv[])
         debug_hotkeys(hotkeys);    
         debug_menu_entries(config.first_menu, config.num_menus);
     }
+
+    // Restore the user's four most recently launched apps before first render.
+#ifdef __unix__
+    refresh_dashboard_recents();
+#endif
 
     // Load the default menu and display it
     error = load_menu(default_menu, false, true);
