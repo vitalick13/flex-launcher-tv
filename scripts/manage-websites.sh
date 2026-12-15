@@ -25,11 +25,11 @@ PY
 )"
 [ -n "$ROWS" ] || { zenity --info --text="No website cards found." 2>/dev/null || true; exit 0; }
 
-SELECTED="$(printf '%s\n' "$ROWS" | while IFS='|' read -r id name url; do printf '%s\n' "$id|$name|$url"; done | zenity --list --title="Choose website" --text="Select a card" --column="ID" --column="Name" --column="URL" --hide-column=1 --print-column=1 2>/dev/null)" || exit 0
+SELECTED="$(printf '%s\n' "$ROWS" | zenity --list --title="Choose website" --text="Select exactly one website" --column="ID" --column="Website" --column="Address" --hide-column=1 --print-column=1 --separator="|" --width=1000 --height=560 2>/dev/null)" || exit 0
 [ -n "$SELECTED" ] || exit 0
 
 if [ "$ACTION" = "Edit website" ]; then
-    CURRENT="$(printf '%s\n' "$ROWS" | awk -F'|' -v id="$SELECTED" '$1==id {print $2 "|" $3; exit}')"
+    CURRENT="$(printf '%s\n' "$ROWS" | awk -F'\t' -v id="$SELECTED" '$1==id {print $2 "|" $3; exit}')"
     OLD_NAME=${CURRENT%%|*}
     OLD_URL=${CURRENT#*|}
     FORM="$(zenity --forms --title="Edit website card" --add-entry="Website name" --add-entry="Website URL" --separator="|" --text="Change the selected card" 2>/dev/null)" || exit 0
@@ -56,11 +56,13 @@ else
 import re,sys
 p,ident=sys.argv[1:]
 lines=open(p,encoding="utf-8").readlines()
-out=[x for x in lines if not re.match(r"\s*Entry"+re.escape(ident)+r"\s*=",x)]
+start=next(i for i,x in enumerate(lines) if x.strip()=="[Main]")
+end=next((i for i in range(start+1,len(lines)) if re.match(r"^\s*\[",lines[i])),len(lines))
+out=lines[:start+1]+[x for x in lines[start+1:end] if not re.match(r"\s*Entry"+re.escape(ident)+r"\s*=",x)]+lines[end:]
 if len(out)==len(lines): raise SystemExit("Website card no longer exists")
 open(p,"w",encoding="utf-8").writelines(out)
 PY
 fi
 
-nohup sh -c 'sleep 1; pkill -x flex-launcher 2>/dev/null || true; exec /usr/bin/flex-launcher -c "$1"' sh "$USER_CONFIG" >/dev/null 2>&1 &
+nohup sh -c 'sleep 1; pkill -x flex-launcher 2>/dev/null || true; exec /usr/share/flex-launcher/scripts/start-flex-launcher.sh' >/dev/null 2>&1 &
 exit 0
