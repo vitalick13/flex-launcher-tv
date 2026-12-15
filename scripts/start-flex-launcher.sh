@@ -263,8 +263,8 @@ if main and system:
             normalized = []
             number = 1
             for line in system_lines:
-                if re.match(r"^\\s*Entry\\d+\\s*=", line):
-                    normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\\n")
+                if re.match(r"^\s*Entry\d+\s*=, line):
+                    normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
                     number += 1
                 else:
                     normalized.append(line)
