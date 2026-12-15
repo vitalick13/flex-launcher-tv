@@ -104,6 +104,12 @@ def action(payload):
         # Navigation keys are sent to the currently focused application.
         # Never activate the launcher here: arrows must work in every app.
         run(["xdotool", "key", "--clearmodifiers", direction.capitalize()])
+    elif name == "media":
+        command = str(payload.get("value", "")).lower()
+        commands = {"previous": "previous", "play-pause": "play-pause", "next": "next"}
+        if command not in commands:
+            raise ValueError("Unsupported media command")
+        run(["playerctl", commands[command]])
     elif name == "close":
         run(["wmctrl", "-c", ":ACTIVE:"])
     elif name == "state":
