@@ -32,6 +32,17 @@ The launcher is configured with `OnLaunch=None`: it stays alive behind the appli
 
 The Kafka wallpaper is installed separately; see [TV Edition notes](docs/TV-EDITION.md). Existing user config files are not overwritten by package installation.
 
+### Material 3 LAN Remote
+
+The launcher starts a small Python HTTP server on port **8765**, bound to the local network and restricted to private/loopback client addresses. Open `http://<debian-lan-ip>:8765` on a phone connected to the same trusted Wi-Fi. The six-digit pairing PIN is stored in `~/.config/flex-launcher/remote.pin`; retrieve it with:
+
+```sh
+hostname -I
+cat ~/.config/flex-launcher/remote.pin
+```
+
+The touch surface maps one finger to pointer movement, two fingers to wheel scrolling, and four simultaneous fingers to a text-entry dialog that pastes into the active desktop application. Quick actions include volume, media keys, display gamma, Escape, launcher focus and closing the active window. The remote uses `xdotool`, `xclip`, `pactl`, and `xrandr`; do not forward port 8765 to the public internet.
+
 ## About
 
 Flex Launcher is a customizable application launcher and front end designed with a TV-friendly [10 foot user interface](https://en.wikipedia.org/wiki/10-foot_user_interface), intending to mimic the look and feel of a streaming box or game console. Flex Launcher allows you to launch applications on your HTPC or couch gaming PC entirely by use of a TV remote or a gamepad. No keyboard or mouse required!
