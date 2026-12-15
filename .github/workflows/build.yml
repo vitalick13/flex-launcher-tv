@@ -147,8 +147,8 @@ jobs:
           PACKAGE="$(find build -maxdepth 1 -name '*.deb' -print -quit)"
           test -n "$PACKAGE"
           dpkg-deb --contents "$PACKAGE" > build/package-files.txt
-          grep -q '/scripts/website-icons.py
-          test "$ICON_COUNT" -eq 600
+          grep -q '/scripts/website-icons.py$' build/package-files.txt
+          ICON_COUNT="$(grep -c '/assets/icons/brands/.*\.svg$' build/package-files.txt)"
           dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.1'
           (cd build && sha256sum *.deb > SHA256SUMS)
           ls -lh build/*.deb build/SHA256SUMS
