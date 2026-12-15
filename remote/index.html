@@ -127,7 +127,7 @@ pad.addEventListener("pointerdown",e=>{
 pad.addEventListener("pointermove",e=>{
  if(!pointers.has(e.pointerId)||fourTriggered)return;e.preventDefault();
  const p=pointers.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
- if(pointers.size===1){if(Math.abs(dx)+Math.abs(dy)>6){moved=true;if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}pending.x+=dx*2.1;pending.y+=dy*2.1;if(!raf)raf=requestAnimationFrame(flushMove)}
+ if(pointers.size===1){if(Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>6){moved=true;if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}pending.x+=dx*2.1;pending.y+=dy*2.1;if(!raf)raf=requestAnimationFrame(flushMove)}
  else if(pointers.size===2){if(Math.abs(dx)+Math.abs(dy)>5)twoFingerTapCandidate=false;moved=moved||Math.abs(dx)+Math.abs(dy)>2;const c=centroid();if(prevCentroid){scrollCarry+=prevCentroid.y-c.y;while(Math.abs(scrollCarry)>=22){api("scroll",{direction:scrollCarry>0?"up":"down"}).catch(err=>toast(err.message));scrollCarry+=scrollCarry>0?-22:22}}prevCentroid=c}
 });
 function endPointer(e){
