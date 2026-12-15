@@ -121,7 +121,7 @@ pad.addEventListener("pointerdown",e=>{
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,type:e.pointerType});
  moved=false;
  if(pointers.size===1){const id=e.pointerId;dragTimer=setTimeout(()=>{if(pointers.has(id)&&pointers.size===1&&!fourTriggered){dragging=true;api("mousedown").catch(err=>toast(err.message))}},720)}
- if(pointers.size===2){gestureHadTwo=true;twoFingerTapCandidate=!moved;if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}
+ if(pointers.size===2){gestureHadTwo=true;twoFingerTapCandidate=[...pointers.values()].every(p=>Math.hypot(p.x-p.startX,p.y-p.startY)<12);if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}
  if(pointers.size>=4&&!fourTriggered){if(dragTimer){clearTimeout(dragTimer);dragTimer=null}fourTriggered=true;showComposer()}
 });
 pad.addEventListener("pointermove",e=>{
