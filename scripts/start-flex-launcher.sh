@@ -332,7 +332,7 @@ if main and system:
         except StopIteration:
             return None
         finish = next((i for i in range(begin + 1, len(lines))
-                       if re.match(r"^\\s*\\[", lines[i])), len(lines))
+                       if re.match(r"^\s*\[", lines[i])), len(lines))
         return begin, finish
 
     def read_entries(name):
@@ -340,27 +340,27 @@ if main and system:
         if not bounds_:
             return []
         begin, finish = bounds_
-        return [line.rstrip("\\n") for line in lines[begin+1:finish]
-                if re.match(r"^\\s*Entry\\d+\\s*=", line)]
+        return [line.rstrip("\n") for line in lines[begin+1:finish]
+                if re.match(r"^\s*Entry\d+\s*=", line)]
 
     def write_entries(name, entries):
         bounds_ = section_bounds(name)
         normalized = []
         number = 1
         for line in entries:
-            if re.match(r"^\\s*Entry\\d+\\s*=", line):
+            if re.match(r"^\s*Entry\d+\s*=", line):
                 value = line.split("=", 1)[1].strip()
-                normalized.append(f"Entry{number}={value}\\n")
+                normalized.append(f"Entry{number}={value}\n")
                 number += 1
         if bounds_:
             begin, finish = bounds_
             non_entries = [line for line in lines[begin+1:finish]
-                           if not re.match(r"^\\s*Entry\\d+\\s*=", line)]
+                           if not re.match(r"^\s*Entry\d+\s*=", line)]
             lines[begin+1:finish] = normalized + non_entries
         else:
             if lines and lines[-1].strip():
-                lines.append("\\n")
-            lines.extend([f"[{name}]\\n"] + normalized)
+                lines.append("\n")
+            lines.extend([f"[{name}]\n"] + normalized)
 
     main_entries = read_entries("Main")
     apps_entries = read_entries("Apps")
@@ -429,7 +429,7 @@ if main and system:
         begin, finish = main
         lines[begin+1:finish] = [
             line for line in lines[begin+1:finish]
-            if "airplay-control.py" not in line and not re.search(r";\\s*:submenu Apps\\s*$", line)
+            if "airplay-control.py" not in line and not re.search(r";\s*:submenu Apps\s*$", line)
         ]
 
     with open(path, "w", encoding="utf-8") as f:
