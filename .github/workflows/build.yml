@@ -42,7 +42,7 @@ jobs:
           from pathlib import Path
           import re, subprocess, sys, tempfile
           source = Path("scripts/start-flex-launcher.sh").read_text()
-          match = re.search(r'python3 - "\\$USER_CONFIG" <<\'PY\'\\n(.*?)\\nPY', source, re.S)
+          match = re.search(r'python3 - "\$USER_CONFIG" <<\'PY\'\n(.*?)\nPY', source, re.S)
           if not match:
               raise SystemExit("Could not locate embedded config migration")
           migration = match.group(1)
@@ -79,11 +79,11 @@ jobs:
               config.write_text(fixture)
               subprocess.run([sys.executable, "-c", migration, str(config)], check=True)
               result = config.read_text()
-              sections = re.split(r"(?m)^\\[([^]]+)\\]\\s*$", result)
+              sections = re.split(r"(?m)^\[([^]]+)\]\s*$", result)
               data = {sections[i]: sections[i+1] for i in range(1, len(sections), 2)}
-              assert len(re.findall(r"(?m)^Entry\\d+=", data["Main"])) == 5
+              assert len(re.findall(r"(?m)^Entry\d+=", data["Main"])) == 5
               assert "airplay-control.py" not in data["Main"]
-              assert len(re.findall(r"(?m)^Entry\\d+=", data["Apps"])) == 5
+              assert len(re.findall(r"(?m)^Entry\d+=", data["Apps"])) == 5
               for token in ("Quick Settings", "Recent Apps", "Show desktop", "AirPlay"):
                   assert token in data["Settings"], token
               assert "system-settings.py network" not in data["Settings"]
