@@ -87,7 +87,7 @@ def action(payload):
     elif name == "navigate":
         direction = str(payload.get("value", "")).lower()
         if direction not in ("left", "right"):
-            raise ValueError("Navigation must be left, right, up or down")
+            raise ValueError("Navigation must be left or right")
         windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
         launcher_id = next((line.split(None, 3)[0] for line in windows
                             if len(line.split(None, 3)) == 4 and
