@@ -60,6 +60,25 @@ if (UNIX)
     if (NOT PYTHON_SYNTAX_RESULT EQUAL 0)
       message(FATAL_ERROR "Python helper syntax check failed: ${PYTHON_SYNTAX_ERROR}")
     endif ()
+
+    execute_process(
+      COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,re,sys; p=pathlib.Path(sys.argv[1]); m=re.search(r\"(?s)python3 .*?<<'PY'\\n(.*?)\\nPY\",p.read_text(encoding='utf-8')); assert m, 'embedded Python block not found'; compile(m.group(1),str(p),'exec')"
+        "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
+      RESULT_VARIABLE ADD_WEBSITE_PYTHON_RESULT
+      ERROR_VARIABLE ADD_WEBSITE_PYTHON_ERROR
+    )
+    if (NOT ADD_WEBSITE_PYTHON_RESULT EQUAL 0)
+      message(FATAL_ERROR "Add Website Python syntax check failed: ${ADD_WEBSITE_PYTHON_ERROR}")
+    endif ()
+  endif ()
+
+  execute_process(
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
+    RESULT_VARIABLE ADD_WEBSITE_SHELL_RESULT
+    ERROR_VARIABLE ADD_WEBSITE_SHELL_ERROR
+  )
+  if (NOT ADD_WEBSITE_SHELL_RESULT EQUAL 0)
+    message(FATAL_ERROR "Add Website shell syntax check failed: ${ADD_WEBSITE_SHELL_ERROR}")
   endif ()
 
   execute_process(
