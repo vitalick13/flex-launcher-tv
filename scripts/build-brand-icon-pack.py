@@ -9,7 +9,7 @@ target = Path(sys.argv[2])
 license_file = Path(sys.argv[3])
 # Prioritise widely used services; fill the remaining slots alphabetically.
 priority = """
-youtube spotify telegram vk openai github google googlechrome googledrive googlemaps
+youtube spotify telegram vk openai kinopoisk github google googlechrome googledrive googlemaps
 googlecalendar googlephotos googleplay gmail microsoft microsoftedge microsoftoutlook
 microsoftteams microsoftonedrive windows apple applemusic icloud android androidstudio
 amazon primevideo netflix disneyplus max crunchyroll twitch tiktok instagram facebook
