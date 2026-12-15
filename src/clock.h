@@ -26,6 +26,7 @@ typedef struct {
 
 void init_clock(Clock *clk);
 void get_time(Clock *clk);
+void resize_clock(Clock *clk);
 void render_clock(Clock *clk);
 int render_clock_async(void *data);
 TimeFormat get_time_format(const char *region);
