@@ -7,6 +7,8 @@ project("Flex Launcher"
   HOMEPAGE_URL "https://github.com/vitalick13/flex-launcher-tv"
 )
 set(EXECUTABLE_TITLE "flex-launcher")
+set(UXPLAY_STAGE_ROOT "" CACHE PATH "DESTDIR staging root containing the pinned UxPlay binary")
+set(UXPLAY_SOURCE_ARCHIVE "" CACHE FILEPATH "Corresponding source archive for bundled UxPlay")
 set(EXECUTABLE_OUTPUT_PATH "${PROJECT_BINARY_DIR}")
 include_directories(${PROJECT_BINARY_DIR})
 
@@ -230,12 +232,13 @@ if (UNIX)
     if (NOT CPACK_DEBIAN_PACKAGE_ARCHITECTURE)
       set (CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
     endif ()
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl2-2.0-0 (>= ${MIN_SDL_VERSION}), libsdl2-image-2.0-0 (>= ${MIN_SDL_IMAGE_VERSION}), libsdl2-ttf-2.0-0 (>= ${MIN_SDL_TTF_VERSION}), libc6 (>= ${MIN_GLIBC_VERSION}), libinih1, zenity, python3, curl, fontconfig, wmctrl, x11-utils, xdotool, xclip, x11-xserver-utils, pulseaudio-utils, uxplay, avahi-daemon, gstreamer1.0-x, gstreamer1.0-pulseaudio, gstreamer1.0-plugins-good, pkexec, mate-polkit")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl2-2.0-0 (>= ${MIN_SDL_VERSION}), libsdl2-image-2.0-0 (>= ${MIN_SDL_IMAGE_VERSION}), libsdl2-ttf-2.0-0 (>= ${MIN_SDL_TTF_VERSION}), libc6 (>= ${MIN_GLIBC_VERSION}), libinih1, zenity, python3, curl, fontconfig, wmctrl, x11-utils, xdotool, xclip, x11-xserver-utils, pulseaudio-utils, avahi-daemon, gstreamer1.0-libav, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-x, gstreamer1.0-pulseaudio, pkexec, mate-polkit")
     set(CPACK_DEBIAN_PACKAGE_MAINTAINER "vitalick13")
     set(CPACK_DEBIAN_PACKAGE_SECTION "video")
     set(CPACK_DEBIAN_ARCHIVE_TYPE "gnutar")
     set(CPACK_DEBIAN_COMPRESSION_TYPE "gzip")
     set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
   endif ()
 endif ()
 
@@ -269,6 +272,19 @@ install(TARGETS ${EXECUTABLE_TITLE} DESTINATION "${INSTALL_DIR_BIN}")
 install(FILES "${PROJECT_BINARY_DIR}/install/config.ini" DESTINATION "${INSTALL_DIR_CONFIGFILE}")
 file(WRITE "${PROJECT_BINARY_DIR}/version.txt" "${PROJECT_VERSION}\n")
 install(FILES "${PROJECT_BINARY_DIR}/version.txt" DESTINATION "${INSTALL_DIR_CONFIGFILE}")
+if (UNIX AND PACKAGE STREQUAL "DEB")
+  if (NOT EXISTS "${UXPLAY_STAGE_ROOT}/usr/bin/uxplay")
+    message(FATAL_ERROR "Pinned UxPlay binary missing. Build UxPlay 1.73.7 and pass -DUXPLAY_STAGE_ROOT=<stage root>.")
+  endif ()
+  if (NOT EXISTS "${UXPLAY_SOURCE_ARCHIVE}")
+    message(FATAL_ERROR "UxPlay corresponding source archive missing. Pass -DUXPLAY_SOURCE_ARCHIVE=<archive path>.")
+  endif ()
+  install(PROGRAMS "${UXPLAY_STAGE_ROOT}/usr/bin/uxplay" DESTINATION "${INSTALL_DIR_BIN}")
+  install(FILES "${UXPLAY_SOURCE_ARCHIVE}"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/share/doc/${EXECUTABLE_TITLE}"
+  )
+endif ()
+
 if (UNIX)
   install(PROGRAMS
     "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
