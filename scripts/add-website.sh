@@ -101,7 +101,7 @@ for line in lines[start+1:end]:
     if re.search(r";\s*:submenu\s+System\s*$",line):
         if system_tile is None: system_tile=f"{title.strip()};{old_icon.strip()};{cmd.strip()}"
         continue
-    if re.search(r":fork\s+/usr/share/flex-launcher/scripts/(?:add|manage)-website\.sh",cmd): continue
+    if re.search(r":fork\s+/usr/share/flex-launcher/scripts/(?:add-website|manage-websites)\.sh",cmd): continue
     found=url_re.search(cmd)
     if found and url_key(found.group(0))==target:
         if not website_added:
