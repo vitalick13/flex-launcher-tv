@@ -22,14 +22,14 @@ h1{font-size:28px;line-height:1.15;margin:14px 0 5px;letter-spacing:-.6px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .action{border:0;border-radius:20px;min-height:72px;background:var(--surface2);color:var(--on);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:12px;cursor:pointer}
 .action:active,.pill:active{background:var(--surface3);transform:scale(.98)}
-.ico{font-size:23px;line-height:1;font-family:system-ui}
+.ico{width:24px;height:24px;object-fit:contain;display:block}
 .slider-row{display:flex;align-items:center;gap:12px;margin:12px 0 2px}
 .slider-row label{min-width:76px;color:var(--muted);font-size:13px}
 input[type=range]{width:100%;accent-color:var(--primary)}
 .touchpad{height:238px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:24px;background:linear-gradient(145deg,#302c37,#242129);border:1px solid #ffffff13;touch-action:none;user-select:none}
 .touchpad:before{content:"";position:absolute;inset:10px;border:1px dashed #ffffff22;border-radius:18px;pointer-events:none}
 .pad-inner{text-align:center;color:#c9c2d2;pointer-events:none}
-.pad-symbol{font-size:38px;display:block;margin-bottom:8px;color:var(--primary)}
+.pad-symbol{width:42px;height:42px;display:block;margin:0 auto 8px;opacity:.95}
 .pad-inner strong{display:block;color:var(--on);font-size:16px}
 .pad-inner small{display:block;margin-top:5px;line-height:1.5;font-size:12px}
 .pad-hint{position:absolute;bottom:15px;left:0;right:0;text-align:center;color:#aaa3b2;font-size:11px;pointer-events:none}
@@ -55,22 +55,22 @@ input[type=range]{width:100%;accent-color:var(--primary)}
 <div class="section">Быстрые настройки</div>
 <section class="card">
 <div class="grid">
-<button class="action" data-action="volume" data-value="down"><span class="ico">−</span>Тише</button>
-<button class="action" data-action="volume" data-value="mute"><span class="ico">◖</span>Без звука</button>
-<button class="action" data-action="volume" data-value="up"><span class="ico">＋</span>Громче</button>
-<button class="action" data-action="media" data-value="previous"><span class="ico">⏮</span>Назад трек</button>
-<button class="action" data-action="media" data-value="play"><span class="ico">⏯</span>Play / Pause</button>
-<button class="action" data-action="media" data-value="next"><span class="ico">⏭</span>Следующий</button>
-<button class="action" data-action="back"><span class="ico">↶</span>Назад</button>
-<button class="action" data-action="home"><span class="ico">⌂</span>Лаунчер</button>
-<button class="action" data-action="close"><span class="ico">×</span>Закрыть окно</button>
+<button class="action" data-action="volume" data-value="down"><img class="ico" src="/icons/volume-down.svg" alt="">Тише</button>
+<button class="action" data-action="volume" data-value="mute"><img class="ico" src="/icons/volume-off.svg" alt="">Без звука</button>
+<button class="action" data-action="volume" data-value="up"><img class="ico" src="/icons/volume-up.svg" alt="">Громче</button>
+<button class="action" data-action="media" data-value="previous"><img class="ico" src="/icons/skip-previous.svg" alt="">Назад трек</button>
+<button class="action" data-action="media" data-value="play"><img class="ico" src="/icons/play-arrow.svg" alt="">Play / Pause</button>
+<button class="action" data-action="media" data-value="next"><img class="ico" src="/icons/skip-next.svg" alt="">Следующий</button>
+<button class="action" data-action="back"><img class="ico" src="/icons/back.svg" alt="">Назад</button>
+<button class="action" data-action="home"><img class="ico" src="/icons/home.svg" alt="">Лаунчер</button>
+<button class="action" data-action="close"><img class="ico" src="/icons/close.svg" alt="">Закрыть окно</button>
 </div>
-<div class="slider-row"><label for="brightness">Яркость</label><input id="brightness" type="range" min="35" max="100" value="85"><span id="brightVal">85%</span></div>
+<div class="slider-row"><label for="brightness"><img src="/icons/brightness-6.svg" alt="" style="width:20px;height:20px;vertical-align:middle"> Яркость</label><input id="brightness" type="range" min="35" max="100" value="85"><span id="brightVal">85%</span></div>
 </section>
 <div class="section">Тачпад</div>
 <section class="card">
 <div class="touchpad" id="pad">
-<div class="pad-inner"><span class="pad-symbol">◎</span><strong>Управление курсором</strong><small>Один палец — мышь<br>Два пальца — прокрутка</small></div>
+<div class="pad-inner"><img class="pad-symbol" src="/icons/mouse.svg" alt=""><strong>Управление курсором</strong><small>Один палец — мышь<br>Два пальца — прокрутка</small></div>
 <div class="pad-hint">Четыре пальца одновременно — ввод текста</div>
 </div>
 <div class="pad-buttons"><button class="pill" id="leftClick">Левый клик</button><button class="pill" id="rightClick">Правый клик</button></div>
