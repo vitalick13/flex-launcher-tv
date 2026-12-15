@@ -85,7 +85,7 @@ def split_nmcli_line(line):
             escaped = False
         elif char == "\\":
             escaped = True
-        elif char == "\\":
+        elif char == ":":
             fields.append("".join(current))
             current = []
         else:
