@@ -75,10 +75,23 @@ if main and system:
         if not any(value in line for line in system_entries):
             system_entries.append(f"Entry{len(system_entries)+1}={value}\n")
 
-    # Ensure all three management actions exist, preserving other System entries.
+    # Keep one copy of each management action in System. Old versions could
+    # leave several identical Add/Manage Website entries after repeated migrations.
+    filtered_system = []
+    seen_actions = set()
+    for line in system_entries:
+        action = next((command for _, command in desired if command in line), None)
+        if action is not None:
+            if action in seen_actions:
+                continue
+            seen_actions.add(action)
+        filtered_system.append(line)
+    system_entries = filtered_system
+
+    # Ensure all three management actions exist, preserving unrelated System entries.
     for label, command in desired:
-        if not any(command in line for line in system_entries):
-            system_entries.append(f"Entry{len(system_entries)+1}={label};/usr/share/flex-launcher/assets/icons/system.png;{command}\n")
+        if command not in seen_actions:
+            system_entries.append(f"Entry{len(system_entries)+1}={label};/usr/share/flex-launcher/assets/icons/system.svg;{command}\n")
     # Renumber only actual menu entries. Keep blank lines and comments intact:
     # older user configs may contain section notes or non-Entry directives.
     normalized = []
