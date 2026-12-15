@@ -1470,7 +1470,7 @@ static void execute_command(const char *command)
         else if (!strcmp(special_command, SCMD_WALLPAPER))
             choose_wallpaper();
         else if (!strcmp(special_command, ":desktop"))
-            SDL_MinimizeWindow(window);
+            start_process("wmctrl -k on", false);
     }
 
     // Launch external application
