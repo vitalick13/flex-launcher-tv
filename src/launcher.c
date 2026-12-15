@@ -33,6 +33,7 @@ static void destroy_app_overlay(void);
 #endif
 static void init_sdl_ttf(void);
 static int load_menu(Menu *menu, bool set_back_menu, bool reset_position);
+static unsigned int menu_page_capacity(const Menu *menu);
 static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool reset_position);
 static void update_slideshow(void);
 static void resume_slideshow(void);
@@ -1050,9 +1051,9 @@ static int load_menu(Menu *menu, bool set_back_menu, bool reset_position)
     else
         current_entry = current_menu->last_selected_entry;
 
-    buttons = current_menu->num_entries - (current_menu->page)*config.max_buttons;
-    if (buttons > config.max_buttons)
-        buttons = config.max_buttons;
+    buttons = current_menu->num_entries - (current_menu->page)*menu_page_capacity(current_menu);
+    if (buttons > menu_page_capacity(current_menu))
+        buttons = menu_page_capacity(current_menu);
     
     // Recalculate the screen geometry
     calculate_button_geometry(current_menu->root_entry, (int) buttons);
@@ -1089,6 +1090,20 @@ static bool is_shelf_menu(void)
              strcmp(current_menu->name, "System") == 0)));
 }
 
+static unsigned int menu_page_capacity(const Menu *menu)
+{
+    if (menu == NULL)
+        return config.max_buttons;
+    if (menu == default_menu)
+        return 5;
+    if (menu->name != NULL &&
+        (strcmp(menu->name, "Apps") == 0 ||
+         strcmp(menu->name, "Settings") == 0 ||
+         strcmp(menu->name, "System") == 0))
+        return 12;
+    return config.max_buttons;
+}
+
 // A function to calculate the layout of the buttons
 static void calculate_button_geometry(Entry *entry, int buttons)
 {
@@ -1100,10 +1115,10 @@ static void calculate_button_geometry(Entry *entry, int buttons)
         const bool dashboard = is_dashboard_menu();
         const int columns = dashboard ? 5 : 4;
         const int side_margin = geo.screen_width * 6 / 100;
-        const int gap = dashboard ? 18 : 28;
-        const int tile_height = dashboard ? MIN(112, geo.screen_height / 7) : MIN(142, geo.screen_height / 5);
+        const int gap = dashboard ? 36 : 28;
+        const int tile_height = dashboard ? MIN(148, geo.screen_height / 6) : MIN(142, geo.screen_height / 5);
         const int max_tile_width = (geo.screen_width - 2 * side_margin - (columns - 1) * gap) / columns;
-        const int tile_width = dashboard ? max_tile_width : MIN(tile_height * 175 / 100, max_tile_width);
+        const int tile_width = dashboard ? MIN(220, max_tile_width) : MIN(tile_height * 175 / 100, max_tile_width);
         const int row_pitch = tile_height + geo.font_height + config.title_padding + (dashboard ? 22 : 34);
         geo.x_margin = (geo.screen_width - (columns * tile_width + (columns - 1) * gap)) / 2;
         geo.x_advance = tile_width + gap;
@@ -1172,7 +1187,7 @@ static void move_left()
         return;
     }
     if (is_shelf_menu()) {
-        unsigned int index = current_menu->page * config.max_buttons +
+        unsigned int index = current_menu->page * menu_page_capacity(current_menu) +
                              current_menu->highlight_position;
         const unsigned int columns = is_dashboard_menu() ? 5 : 4;
         if (index % columns == 0 &&
@@ -1195,7 +1210,7 @@ static void move_left()
 
         // Load the previous page if there is a valid previous entry
         if (current_entry) {
-            buttons = config.max_buttons;
+            buttons = menu_page_capacity(current_menu);
             current_menu->root_entry = advance_entries(current_menu->root_entry, (int) buttons, DIRECTION_LEFT);
             current_menu->page--;
         }
@@ -1203,13 +1218,13 @@ static void move_left()
         // If the user has the wrap entries setting, select the last entry in the menu
         else {
             current_entry = advance_entries(current_menu->first_entry, (int) current_menu->num_entries - 1, DIRECTION_RIGHT);
-            unsigned int num_pages = DIV_ROUND_UP(current_menu->num_entries, config.max_buttons);
+            unsigned int num_pages = DIV_ROUND_UP(current_menu->num_entries, menu_page_capacity(current_menu));
             current_menu->root_entry = advance_entries(current_menu->root_entry,
-                (int) ((num_pages - 1 - current_menu->page) * config.max_buttons),
+                (int) ((num_pages - 1 - current_menu->page) * menu_page_capacity(current_menu)),
                 DIRECTION_RIGHT
             );
             current_menu->page = num_pages - 1;
-            buttons = current_menu->num_entries - current_menu->page * config.max_buttons;
+            buttons = current_menu->num_entries - current_menu->page * menu_page_capacity(current_menu);
         }
 
         calculate_button_geometry(current_menu->root_entry, (int) buttons);
@@ -1224,52 +1239,58 @@ static void move_left()
 // A function to move the selection right when clicked by the user
 static void move_right()
 {
-    /* Right from Dashboard opens the complete application catalogue. */
-    if (is_dashboard_menu()) {
+    if (is_dashboard_menu() && current_menu->highlight_position == 4) {
         load_menu_by_name("Apps", true, true);
         return;
     }
+
     if (is_shelf_menu()) {
-        unsigned int index = current_menu->page * config.max_buttons +
-                             current_menu->highlight_position;
-        if ((index % 4 == 3 &&
-             current_menu->highlight_position != (unsigned int)(geo.num_buttons - 1)) ||
-            index + 1 >= current_menu->num_entries)
+        const unsigned int capacity = menu_page_capacity(current_menu);
+        const unsigned int index = current_menu->page * capacity +
+                                   current_menu->highlight_position;
+        if (index + 1 >= current_menu->num_entries)
             return;
-    }
 
-    // If we are not in the rightmost position, move highlight right
-    if ((int) current_menu->highlight_position < (geo.num_buttons - 1)) {
-        if (config.highlight)
-            highlight->rect.x += geo.x_advance;
-        current_menu->highlight_position++;
-        current_entry = current_entry->next;
-    }
-
-    // If we are in the rightmost postion, but there are more entries in the menu, load next page
-    else if (current_menu->highlight_position + current_menu->page*config.max_buttons <
-    (current_menu->num_entries - 1)) {
-        unsigned int buttons = current_menu->num_entries - (current_menu->page + 1)*config.max_buttons;
-        if (buttons > config.max_buttons)
-            buttons = config.max_buttons;
-        current_entry = current_entry->next;
-        current_menu->root_entry = current_entry;
-        calculate_button_geometry(current_menu->root_entry, (int) buttons);
+        /* Horizontal movement is linear across the 4-column grid. A page
+           changes only after all twelve cells on the current page are used. */
+        const unsigned int next_index = index + 1;
+        const unsigned int next_page = next_index / capacity;
+        if (next_page != current_menu->page) {
+            current_menu->page = next_page;
+            current_menu->root_entry = advance_entries(current_menu->first_entry,
+                                                        (int)(next_page * capacity),
+                                                        DIRECTION_RIGHT);
+            current_menu->highlight_position = 0;
+            current_entry = current_menu->root_entry;
+            const unsigned int remaining = current_menu->num_entries - next_page * capacity;
+            calculate_button_geometry(current_menu->root_entry,
+                                       (int)(remaining > capacity ? capacity : remaining));
+        } else {
+            current_menu->highlight_position++;
+            current_entry = current_entry->next;
+        }
         if (config.highlight) {
             highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
             highlight->rect.y = current_entry->icon_rect.y - config.highlight_vpadding;
         }
-        current_menu->page++;
-        current_menu->highlight_position = 0;
+        return;
     }
 
-    // If user has the wrap entries setting, reset menu to first entry
-    else if (config.wrap_entries) {
-        current_entry = current_menu->first_entry;
+    if ((int) current_menu->highlight_position < geo.num_buttons - 1) {
+        if (config.highlight)
+            highlight->rect.x += geo.x_advance;
+        current_menu->highlight_position++;
+        current_entry = current_entry->next;
+    } else if (current_menu->highlight_position + current_menu->page * config.max_buttons <
+               current_menu->num_entries - 1) {
+        unsigned int buttons = current_menu->num_entries -
+                               (current_menu->page + 1) * config.max_buttons;
+        if (buttons > config.max_buttons) buttons = config.max_buttons;
+        current_entry = current_entry->next;
         current_menu->root_entry = current_entry;
+        calculate_button_geometry(current_menu->root_entry, (int)buttons);
+        current_menu->page++;
         current_menu->highlight_position = 0;
-        current_menu->page = 0;
-        calculate_button_geometry(current_menu->root_entry, (int) MIN(current_menu->num_entries, config.max_buttons));
         if (config.highlight) {
             highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
             highlight->rect.y = current_entry->icon_rect.y - config.highlight_vpadding;
@@ -1283,27 +1304,29 @@ static void move_vertical(int direction)
     if (!is_shelf_menu() || direction == 0)
         return;
 
-    unsigned int index = current_menu->page * config.max_buttons +
-                         current_menu->highlight_position;
-    unsigned int target = index;
+    const unsigned int capacity = menu_page_capacity(current_menu);
     const unsigned int columns = is_dashboard_menu() ? 5 : 4;
+    const unsigned int index = current_menu->page * capacity +
+                               current_menu->highlight_position;
+    const unsigned int row_start = (index / columns) * columns;
+    const unsigned int row_end = row_start + columns;
+    unsigned int target;
 
     if (direction < 0) {
-        if (index < columns)
-            return;
+        if (index < columns) return;
         target = index - columns;
     } else {
-        if (index + columns >= current_menu->num_entries)
-            return;
         target = index + columns;
+        if (target >= current_menu->num_entries) return;
+        /* Clamp to the last item in the destination row when it is partial. */
+        if (target >= row_end + columns)
+            return;
     }
 
-    unsigned int target_page = target / config.max_buttons;
-    unsigned int page_start = target_page * config.max_buttons;
-    unsigned int visible = current_menu->num_entries - page_start;
-    if (visible > config.max_buttons)
-        visible = config.max_buttons;
-
+    const unsigned int target_page = target / capacity;
+    const unsigned int page_start = target_page * capacity;
+    const unsigned int visible = current_menu->num_entries - page_start < capacity
+                               ? current_menu->num_entries - page_start : capacity;
     current_menu->page = target_page;
     current_menu->root_entry = advance_entries(current_menu->first_entry,
                                                 (int)page_start, DIRECTION_RIGHT);
@@ -1353,7 +1376,7 @@ static void draw_screen()
 
         // Draw scroll indicators
         if (config.scroll_indicators &&
-        (current_menu->page*config.max_buttons + (unsigned int) geo.num_buttons) <= (current_menu->num_entries - 1))
+        (current_menu->page*menu_page_capacity(current_menu) + (unsigned int) geo.num_buttons) <= (current_menu->num_entries - 1))
             SDL_RenderCopy(renderer, scroll->texture, NULL, &scroll->rect_right);
 
         if (config.scroll_indicators && current_menu->page > 0)
