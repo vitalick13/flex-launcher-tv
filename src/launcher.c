@@ -1007,7 +1007,8 @@ static void move_left()
     if (is_shelf_menu()) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
-        if (index % 4 == 0 &&
+        const unsigned int columns = is_dashboard_menu() ? 5 : 4;
+        if (index % columns == 0 &&
             !(current_menu->page > 0 && current_menu->highlight_position == 0))
             return;
     }
