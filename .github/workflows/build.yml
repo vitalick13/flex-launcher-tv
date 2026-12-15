@@ -47,7 +47,7 @@ jobs:
             libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libinih-dev \
             libssl-dev libplist-dev libavahi-compat-libdnssd-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libx11-dev libdbus-1-dev
+            libx11-dev libdbus-1-dev curl
       - name: Test TV 3.1 config migration
         run: |
           python3 - <<'PY'
