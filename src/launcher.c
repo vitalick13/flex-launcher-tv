@@ -723,8 +723,12 @@ static void cleanup()
 #ifdef __unix__
     if (weather_thread != NULL)
         SDL_WaitThread(weather_thread, NULL);
+    if (media_thread != NULL)
+        SDL_WaitThread(media_thread, NULL);
     if (weather_texture != NULL)
         SDL_DestroyTexture(weather_texture);
+    if (media_texture != NULL)
+        SDL_DestroyTexture(media_texture);
     if (remote_pin_texture != NULL)
         SDL_DestroyTexture(remote_pin_texture);
 #endif
@@ -1781,7 +1785,7 @@ static int media_fetch_thread(void *data)
 {
     UNUSED(data);
     char output[256] = {0};
-    FILE *pipe = popen("playerctl metadata --format '{{artist}} — {{title}}' 2>/dev/null", "r");
+    FILE *pipe = popen("timeout 2s playerctl metadata --format '{{artist}} — {{title}}' 2>/dev/null", "r");
     if (pipe != NULL) {
         if (fgets(output, sizeof(output), pipe) != NULL)
             output[strcspn(output, "\r\n")] = '\0';
