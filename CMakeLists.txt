@@ -71,6 +71,16 @@ if (UNIX)
     if (NOT ADD_WEBSITE_PYTHON_RESULT EQUAL 0)
       message(FATAL_ERROR "Add Website Python syntax check failed: ${ADD_WEBSITE_PYTHON_ERROR}")
     endif ()
+
+    execute_process(
+      COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,re,sys; p=pathlib.Path(sys.argv[1]); m=re.search(r\"(?s)python3 .*?<<'PY'\\n(.*?)\\nPY\",p.read_text(encoding='utf-8')); assert m, 'embedded migration Python block not found'; compile(m.group(1),str(p),'exec')"
+        "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
+      RESULT_VARIABLE START_WRAPPER_PYTHON_RESULT
+      ERROR_VARIABLE START_WRAPPER_PYTHON_ERROR
+    )
+    if (NOT START_WRAPPER_PYTHON_RESULT EQUAL 0)
+      message(FATAL_ERROR "Launcher migration Python syntax check failed: ${START_WRAPPER_PYTHON_ERROR}")
+    endif ()
   endif ()
 
   execute_process(
