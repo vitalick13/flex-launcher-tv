@@ -127,6 +127,41 @@ if main and system:
             if icon_name:
                 lines[index] = f"{prefix}{title};{icon_root}{icon_name};{command.rstrip()}\n"
 
+    # Migrate only the previous fork defaults to the Material 3 palette.
+    # User-customized values are deliberately left untouched.
+    theme_updates = {
+        "Background": {
+            "Color": ("#0B111E", "#141218"),
+            "OverlayColor": ("#120814", "#141218"),
+        },
+        "Layout": {"VCenter": ("78%", "74%")},
+        "Titles": {
+            "Color": ("#FFF2F7", "#E6E0E9"),
+            "Shadows": ("true", "false"),
+            "Font": ("OpenSans-Regular.ttf", "Inter-Regular.ttf"),
+        },
+        "Clock": {
+            "FontColor": ("#FFE8F1", "#E6E0E9"),
+            "Shadows": ("true", "false"),
+            "Font": ("SourceSansPro-Regular.ttf", "Inter-Regular.ttf"),
+        },
+        "Highlight": {
+            "FillColor": ("#B83D78", "#D0BCFF"),
+            "FillOpacity": ("32%", "26%"),
+            "OutlineColor": ("#E88CB7", "#D0BCFF"),
+        },
+    }
+    for section_name, settings in theme_updates.items():
+        section = bounds(section_name)
+        if not section:
+            continue
+        begin, finish = section
+        for index in range(begin + 1, finish):
+            for key, (old_value, new_value) in settings.items():
+                match = re.match(r"^(\\s*" + re.escape(key) + r"\\s*=\\s*)(.*?)(\\s*(?:#.*)?)$", lines[index])
+                if match and match.group(2).strip().lower() == old_value.lower():
+                    lines[index] = match.group(1) + new_value + match.group(3) + "\\n"
+
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 PY
