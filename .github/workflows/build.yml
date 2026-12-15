@@ -47,7 +47,7 @@ jobs:
         run: |
           cmake --build build --parallel 2
           cpack --config build/CPackConfig.cmake -G DEB -B build
-          sha256sum build/*.deb > build/SHA256SUMS
+          (cd build && sha256sum *.deb > SHA256SUMS)
           ls -lh build/*.deb build/SHA256SUMS
       - name: Upload Debian package
         uses: actions/upload-artifact@v4
