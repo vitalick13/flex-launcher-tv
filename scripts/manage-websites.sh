@@ -31,7 +31,7 @@ if [ "$ACTION" = "Edit website" ]; then
     CURRENT="$(printf '%s\n' "$ROWS" | awk -F'|' -v id="$SELECTED" '$1==id {print $2 "|" $3; exit}')"
     OLD_NAME=${CURRENT%%|*}
     OLD_URL=${CURRENT#*|}
-    FORM="$(zenity --forms --title="Edit website card" --add-entry="Website name" --add-entry="Website URL" --separator="|" --text="Change the selected card" --forms-date-format="%Y-%m-%d" 2>/dev/null --extra-button="Save changes")" || exit 0
+    FORM="$(zenity --forms --title="Edit website card" --add-entry="Website name" --add-entry="Website URL" --separator="|" --text="Change the selected card" 2>/dev/null)" || exit 0
     [ -n "$FORM" ] || exit 0
     NEW_NAME=${FORM%%|*}
     NEW_URL=${FORM#*|}
