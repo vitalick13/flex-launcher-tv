@@ -35,7 +35,7 @@ Removing `--new-window` from Falkon shortcuts avoids explicitly requesting a new
 
 ## Keyboard and phone control
 
-Flex Launcher itself has no text fields, so no keyboard is needed in its menu. For typing into Falkon, use KDE Connect on the iPhone: open the paired Debian device, choose Remote Input, then switch to its keyboard. The iOS app supports a virtual touchpad and keyboard. If the remote-input control is missing, check that the KDE Connect iOS app and Debian desktop component are up to date and that the Remote Input plugin is enabled. See the [KDE Connect iOS listing](https://apps.apple.com/app/kde-connect/id1580245991).
+Flex Launcher itself has no text fields, so no keyboard is needed in its menu. For typing into Falkon, use KDE Connect on the iPhone: open the already paired Debian device, choose **Remote Input**, then tap the keyboard control. The iOS app supports a virtual touchpad and keyboard. If Remote Input is missing, check that the KDE Connect iOS app and Debian desktop component are up to date and that the Remote Input plugin is enabled. See the [KDE Connect iOS listing](https://apps.apple.com/app/kde-connect/id1580245991).
 
 ## Current limitations
 
