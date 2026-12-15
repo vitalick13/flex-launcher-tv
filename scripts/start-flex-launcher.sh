@@ -104,6 +104,8 @@ if main and system:
         "back": "back.svg",
         "system": "system.svg",
         "show desktop": "desktop.svg",
+        "restart": "restart.svg",
+        "sleep": "sleep.svg",
         "pinterest": "pinterest.svg",
     }
     for section_name in ("Main", "System", "Settings"):
