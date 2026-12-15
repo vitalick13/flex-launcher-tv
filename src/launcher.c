@@ -33,6 +33,7 @@ static void destroy_app_overlay(void);
 #endif
 static void init_sdl_ttf(void);
 static int load_menu(Menu *menu, bool set_back_menu, bool reset_position);
+static unsigned int menu_page_capacity(const Menu *menu);
 static int load_menu_by_name(const char *menu_name, bool set_back_menu, bool reset_position);
 static void update_slideshow(void);
 static void resume_slideshow(void);
