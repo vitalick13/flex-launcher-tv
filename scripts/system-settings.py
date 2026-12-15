@@ -244,7 +244,9 @@ def microphone_level_test():
 
 def audio_page():
     while True:
-        rows = [("Select audio output", "output"), ("Select microphone input", "input")]\n        if has("parec"):\n            rows.append(("Test microphone level (1 second)", "level"))
+        rows = [("Select audio output", "output"), ("Select microphone input", "input")]
+        if has("parec"):
+            rows.append(("Test microphone level (1 second)", "level"))
         if has("wpctl"):
             _, vol, _ = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
             rows.append(("Output volume: " + (vol or "unknown"), "volume"))
