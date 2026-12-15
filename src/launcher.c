@@ -1025,8 +1025,10 @@ static void move_left()
         }
 
         calculate_button_geometry(current_menu->root_entry, (int) buttons);
-        if (config.highlight)
+        if (config.highlight) {
             highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
+            highlight->rect.y = current_entry->icon_rect.y - config.highlight_vpadding;
+        }
         current_menu->highlight_position = buttons - 1;
     }
 }
@@ -1060,8 +1062,10 @@ static void move_right()
         current_entry = current_entry->next;
         current_menu->root_entry = current_entry;
         calculate_button_geometry(current_menu->root_entry, (int) buttons);
-        if (config.highlight)
+        if (config.highlight) {
             highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
+            highlight->rect.y = current_entry->icon_rect.y - config.highlight_vpadding;
+        }
         current_menu->page++;
         current_menu->highlight_position = 0;
     }
