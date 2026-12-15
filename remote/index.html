@@ -101,14 +101,14 @@ document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click"
 function applyMode(){const dpad=controlMode==="dpad";$("pad").hidden=dpad;$("dpad").hidden=!dpad;$("modeToggle").innerHTML=dpad?"⌖ <span>Тачпад</span>":"✥ <span>D-pad</span>";$("modeToggle").setAttribute("aria-label",dpad?"Переключить на тачпад":"Переключить на D-pad")}
 $("modeToggle").onclick=()=>{controlMode=controlMode==="dpad"?"touchpad":"dpad";localStorage.setItem("flexControlMode",controlMode);applyMode()};
 applyMode();
-setInterval(async()=>{if(!pin)return;try{const s=await api("state");launcherActive=!!s.launcher_active||/flex launcher/i.test(s.active_window||"")}catch(e){}},500);
+setInterval(async()=>{if(!pin||document.hidden)return;try{const s=await api("state");launcherActive=!!s.launcher_active||/flex launcher/i.test(s.active_window||"")}catch(e){}},1500);
 function showComposer(){$("composer").style.display="grid";$("textInput").value="";setTimeout(()=>$("textInput").focus(),80)}
 $("openText").onclick=showComposer;
 $("sendText").onclick=async()=>{try{await api("text",{text:$("textInput").value});$("composer").style.display="none";toast("Текст отправлен")}catch(e){toast(e.message)}};
 $("cancelText").onclick=()=>$("composer").style.display="none";
-let pointers=new Map(),prevCentroid=null,moved=false,pending={x:0,y:0},raf=0,scrollCarry=0,dragging=false,dragTimer=null,twoFingerTapCandidate=false,gestureHadTwo=false,swipeSent=false;
+let pointers=new Map(),prevCentroid=null,moved=false,pending={x:0,y:0},raf=0,lastMoveAt=0,scrollCarry=0,dragging=false,dragTimer=null,twoFingerTapCandidate=false,gestureHadTwo=false,swipeSent=false;
 function centroid(){const a=[...pointers.values()];return{x:a.reduce((s,p)=>s+p.x,0)/a.length,y:a.reduce((s,p)=>s+p.y,0)/a.length}}
-function flushMove(){raf=0;const x=Math.round(pending.x),y=Math.round(pending.y);pending={x:0,y:0};if(x||y)api("move",{dx:x,dy:y}).catch(e=>toast(e.message))}
+function flushMove(timestamp=0){if(timestamp-lastMoveAt<32){raf=requestAnimationFrame(flushMove);return}raf=0;lastMoveAt=timestamp;const x=Math.round(pending.x),y=Math.round(pending.y);pending={x:0,y:0};if(x||y)api("move",{dx:x,dy:y}).catch(e=>toast(e.message))}
 const pad=$("pad");
 pad.addEventListener("pointerdown",e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});moved=false;if(pointers.size===1)swipeSent=false;
  if(pointers.size===1){const id=e.pointerId;dragTimer=setTimeout(()=>{if(pointers.has(id)&&pointers.size===1&&!moved){dragging=true;api("mousedown").catch(err=>toast(err.message))}},650)}
