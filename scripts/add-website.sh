@@ -17,62 +17,15 @@ case "$NAME$URL" in *';'*|*'|'*|*'['*|*']'*|*'"'*|*'\\'*|*'
 python3 - "$USER_CONFIG" "$NAME" "$URL" "$USER_DIR" "$GENERIC_ICON" <<'PY'
 import os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-from urllib.parse import urlsplit
 path, name, url, user_dir, generic_icon = sys.argv[1:]
 name, url = name.strip(), url.strip()
-host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
-# Domain -> Simple Icons slug catalogue; unknown sites use website.svg.
-domain_to_slug = {
-"youtube.com":"youtube","youtu.be":"youtube","music.youtube.com":"youtubemusic",
-"pinterest.com":"pinterest","reddit.com":"reddit","instagram.com":"instagram",
-"facebook.com":"facebook","threads.net":"threads","x.com":"x","twitter.com":"x",
-"tiktok.com":"tiktok","snapchat.com":"snapchat","telegram.org":"telegram","t.me":"telegram",
-"whatsapp.com":"whatsapp","discord.com":"discord","discord.gg":"discord","twitch.tv":"twitch",
-"vk.com":"vk","ok.ru":"ok","linkedin.com":"linkedin","mastodon.social":"mastodon",
-"bsky.app":"bluesky","tumblr.com":"tumblr","gmail.com":"gmail","mail.google.com":"gmail",
-"outlook.com":"microsoftoutlook","outlook.live.com":"microsoftoutlook","proton.me":"protonmail",
-"protonmail.com":"protonmail","mail.ru":"maildotru","yandex.ru":"yandex","yandex.com":"yandex",
-"music.yandex.ru":"yandexmusic","drive.google.com":"googledrive","docs.google.com":"googledocs",
-"photos.google.com":"googlephotos","maps.google.com":"googlemaps","play.google.com":"googleplay",
-"calendar.google.com":"googlecalendar","meet.google.com":"googlemeet","netflix.com":"netflix",
-"primevideo.com":"primevideo","disneyplus.com":"disneyplus","max.com":"max","hbomax.com":"max",
-"crunchyroll.com":"crunchyroll","spotify.com":"spotify","open.spotify.com":"spotify",
-"soundcloud.com":"soundcloud","deezer.com":"deezer","tidal.com":"tidal",
-"music.apple.com":"applemusic","bandcamp.com":"bandcamp","audible.com":"audible",
-"goodreads.com":"goodreads","steamcommunity.com":"steam","steampowered.com":"steam",
-"store.steampowered.com":"steam","epicgames.com":"epicgames","roblox.com":"roblox",
-"minecraft.net":"minecraft","playstation.com":"playstation","xbox.com":"xbox",
-"nintendo.com":"nintendo","gog.com":"gogdotcom","itch.io":"itchdotio","ea.com":"ea",
-"ubisoft.com":"ubisoft","github.com":"github","gitlab.com":"gitlab","bitbucket.org":"bitbucket",
-"stackoverflow.com":"stackoverflow","stackexchange.com":"stackexchange","wikipedia.org":"wikipedia",
-"medium.com":"medium","dev.to":"devdotto","wordpress.com":"wordpress","blogger.com":"blogger",
-"notion.so":"notion","figma.com":"figma","canva.com":"canva","behance.net":"behance",
-"dribbble.com":"dribbble","adobe.com":"adobe","blender.org":"blender","unity.com":"unity",
-"unrealengine.com":"unrealengine","zoom.us":"zoom","slack.com":"slack",
-"teams.microsoft.com":"microsoftteams","dropbox.com":"dropbox",
-"onedrive.live.com":"microsoftonedrive","icloud.com":"icloud","coursera.org":"coursera",
-"udemy.com":"udemy","duolingo.com":"duolingo","khanacademy.org":"khanacademy",
-"amazon.com":"amazon","ebay.com":"ebay","aliexpress.com":"aliexpress","ozon.ru":"ozon",
-"wildberries.ru":"wildberries","avito.ru":"avito","yahoo.com":"yahoo",
-"booking.com":"bookingdotcom","airbnb.com":"airbnb","tripadvisor.com":"tripadvisor"
-}
-slug = next((v for d,v in sorted(domain_to_slug.items(), key=lambda item: len(item[0]), reverse=True) if host == d or host.endswith("." + d)), None)
-icon = generic_icon
-if slug:
-    icon_dir = Path(user_dir) / "icons" / "brands"
-    icon_dir.mkdir(parents=True, exist_ok=True)
-    icon_file = icon_dir / (slug + ".svg")
-    if not icon_file.exists():
-        tmp = Path(str(icon_file) + ".tmp")
-        try:
-            result = subprocess.run(["curl","-fsSL","--max-time","6",
-                "https://cdn.simpleicons.org/" + slug,"-o",str(tmp)],
-                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8)
-            if result.returncode == 0 and tmp.is_file() and "<svg" in tmp.read_text(encoding="utf-8")[:500]:
-                os.replace(tmp, icon_file)
-            else: tmp.unlink(missing_ok=True)
-        except (OSError, subprocess.TimeoutExpired): tmp.unlink(missing_ok=True)
-    if icon_file.is_file(): icon = str(icon_file)
+# Resolve from the installed offline SVG pack; no CDN or network lookup.
+resolver = "/usr/share/flex-launcher/scripts/website-icons.py"
+result = subprocess.run(["python3", resolver, "resolve", url, name],
+                        text=True, capture_output=True, check=False)
+icon = result.stdout.strip() if result.returncode == 0 else generic_icon
+if not icon or not os.path.isfile(icon):
+    icon = generic_icon
 # Respect Falkon when installed; never silently switch the user's browser.
 if shutil.which("falkon"): command = f'falkon --fullscreen "{url}"'
 elif shutil.which("chromium"): command = f'chromium --kiosk --app="{url}"'
