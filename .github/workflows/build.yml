@@ -133,7 +133,7 @@ jobs:
             -DPACKAGE=DEB \
             -DCPACK_DEBIAN_PACKAGE_ARCHITECTURE=amd64 \
             -DUXPLAY_STAGE_ROOT="$PWD/build/uxplay-stage" \
-            -DUXPLAY_SOURCE_ARCHIVE="$PWD/build/third-party/uxplay-1.73.7-source.tar.gz" \\
+            -DUXPLAY_SOURCE_ARCHIVE="$PWD/build/third-party/uxplay-1.73.7-source.tar.gz" \
             -DBRAND_ICONS_DIR="$PWD/build/brand-icons"
       - name: Build Debian package
         run: |
