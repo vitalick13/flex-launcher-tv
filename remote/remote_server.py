@@ -33,6 +33,7 @@ def get_pin(path):
     if path.exists():
         pin = path.read_text(encoding="utf-8").strip()
         if re.fullmatch(r"\d{6}", pin):
+            os.chmod(path, 0o600)
             return pin
     pin = f"{secrets.randbelow(1000000):06d}"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
