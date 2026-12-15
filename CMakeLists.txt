@@ -267,7 +267,7 @@ endif ()
 # Installation - Common
 install(TARGETS ${EXECUTABLE_TITLE} DESTINATION "${INSTALL_DIR_BIN}")
 install(FILES "${PROJECT_BINARY_DIR}/install/config.ini" DESTINATION "${INSTALL_DIR_CONFIGFILE}")
-file(WRITE "${PROJECT_BINARY_DIR}/version.txt" "${PROJECT_VERSION}\\n")
+file(WRITE "${PROJECT_BINARY_DIR}/version.txt" "${PROJECT_VERSION}\n")
 install(FILES "${PROJECT_BINARY_DIR}/version.txt" DESTINATION "${INSTALL_DIR_CONFIGFILE}")
 if (UNIX)
   install(PROGRAMS
