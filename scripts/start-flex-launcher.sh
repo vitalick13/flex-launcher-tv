@@ -59,10 +59,19 @@ if main and system:
         st, en = settings
         lines[st+1:en] = [line for line in lines[st+1:en] if ":wallpaper" not in line]
 
-    # Insert missing actions at the top of System, preserving existing System entries.
+    # Transfer legacy management entries from Main into System first.
+    # The previous migration detected these entries but accidentally discarded
+    # the collected values instead of inserting them into the System section.
     system = bounds("System")
     ss, se = system
     system_entries = lines[ss+1:se]
+    for value in moved:
+        if not any(command in value for _, command in desired):
+            continue
+        if not any(value in line for line in system_entries):
+            system_entries.append(f"Entry{len(system_entries)+1}={value}\n")
+
+    # Ensure all three management actions exist, preserving other System entries.
     for label, command in desired:
         if not any(command in line for line in system_entries):
             system_entries.append(f"Entry{len(system_entries)+1}={label};/usr/share/flex-launcher/assets/icons/system.png;{command}\n")
