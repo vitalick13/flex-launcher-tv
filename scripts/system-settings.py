@@ -245,6 +245,53 @@ def display_page():
             if confirm(f"Switch {output} to {mode}? If the image disappears, wait for the desktop to recover or revert from another session."):
                 run(["xrandr", "--output", output, "--mode", mode])
 
+def quick_settings_page():
+    """Compact quick controls; only exposes controls backed by detected tools."""
+    while True:
+        rows = []
+        if has("nmcli"):
+            _, wifi, _ = run(["nmcli", "-t", "-f", "WIFI", "radio"])
+            rows.append(("Wi-Fi · " + (wifi or "unknown"), "wifi"))
+        if has("bluetoothctl"):
+            _, bt, _ = run(["bluetoothctl", "show"])
+            powered = bool(re.search(r"Powered:\\s*yes", bt, re.I))
+            rows.append(("Bluetooth · " + ("On" if powered else "Off"), "bluetooth"))
+        if has("wpctl"):
+            _, vol, _ = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+            rows.append(("Output · " + (vol or "unavailable"), "audio"))
+            rows.append(("Toggle mute", "mute"))
+        elif has("pactl"):
+            _, vol, _ = run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
+            rows.append(("Output · " + (vol or "unavailable"), "audio"))
+            rows.append(("Toggle mute", "mute"))
+        rows += [("Network settings…", "network"),
+                 ("Audio settings…", "audio_page"),
+                 ("Display settings…", "display"),
+                 ("Close", "back")]
+        action = choose("Quick Settings", rows)
+        if action in (None, "back"):
+            return
+        if action == "wifi":
+            _, state, _ = run(["nmcli", "-t", "-f", "WIFI", "radio"])
+            run(["nmcli", "radio", "wifi", "off" if state == "enabled" else "on"])
+        elif action == "bluetooth":
+            _, state, _ = run(["bluetoothctl", "show"])
+            powered = bool(re.search(r"Powered:\\s*yes", state, re.I))
+            run(["bluetoothctl", "power", "off" if powered else "on"])
+        elif action == "mute":
+            if has("wpctl"):
+                run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+            else:
+                run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"])
+        elif action == "network":
+            network_page()
+        elif action == "audio_page":
+            audio_page()
+        elif action == "display":
+            display_page()
+        elif action == "audio":
+            audio_page()
+
 def main():
     if len(sys.argv) > 1:
         pages = {"network": network_page, "bluetooth": bluetooth_page,
