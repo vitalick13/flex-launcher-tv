@@ -84,6 +84,7 @@ input[type=range]{width:100%;accent-color:var(--primary)}
 <button class="action" data-action="key" data-key="tab">Tab</button>
 <button class="action" data-action="key" data-key="ctrl+l">Адресная строка</button>
 <button class="action" data-action="key" data-key="ctrl+w">Закрыть вкладку</button>
+<button class="action" id="openText"><img class="ico" src="/icons/keyboard.svg" alt="">Ввод текста</button>
 </div>
 </section>
 </main>
@@ -107,6 +108,7 @@ $("leftClick").onclick=()=>api("click",{button:"left"}).catch(e=>toast(e.message
 $("rightClick").onclick=()=>api("click",{button:"right"}).catch(e=>toast(e.message));
 let brightTimer; $("brightness").addEventListener("input",e=>{$("brightVal").textContent=e.target.value+"%";clearTimeout(brightTimer);brightTimer=setTimeout(()=>api("brightness",{value:Number(e.target.value)/100}).catch(e=>toast(e.message)),100)});
 function showComposer(){$("composer").style.display="grid";$("textInput").value="";setTimeout(()=>$("textInput").focus(),80)}
+$("openText").onclick=showComposer;
 $("sendText").onclick=async()=>{try{await api("text",{text:$("textInput").value});$("composer").style.display="none";toast("Текст вставлен")}catch(e){toast(e.message)}};
 $("cancelText").onclick=()=>$("composer").style.display="none";
 let pointers=new Map(), prevCentroid=null, moved=false, pending={x:0,y:0}, raf=0, scrollCarry=0, fourTriggered=false;
