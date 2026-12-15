@@ -111,17 +111,34 @@ function showComposer(){$("composer").style.display="grid";$("textInput").value=
 $("openText").onclick=showComposer;
 $("sendText").onclick=async()=>{try{await api("text",{text:$("textInput").value});$("composer").style.display="none";toast("Текст вставлен")}catch(e){toast(e.message)}};
 $("cancelText").onclick=()=>$("composer").style.display="none";
-let pointers=new Map(), prevCentroid=null, moved=false, pending={x:0,y:0}, raf=0, scrollCarry=0, fourTriggered=false;
+let pointers=new Map(), prevCentroid=null, moved=false, pending={x:0,y:0}, raf=0, scrollCarry=0, fourTriggered=false, dragging=false, dragTimer=null;
 function centroid(){let a=[...pointers.values()];return{x:a.reduce((s,p)=>s+p.x,0)/a.length,y:a.reduce((s,p)=>s+p.y,0)/a.length}}
 function flushMove(){raf=0;let x=Math.round(pending.x),y=Math.round(pending.y);pending={x:0,y:0};if(x||y)api("move",{dx:x,dy:y}).catch(e=>toast(e.message))}
 const pad=$("pad");
-pad.addEventListener("pointerdown",e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,type:e.pointerType});moved=false;
- if(pointers.size>=4&&!fourTriggered){fourTriggered=true;showComposer();}});
-pad.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId)||fourTriggered)return;e.preventDefault();const p=pointers.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
- if(pointers.size===1){moved=moved||Math.abs(dx)+Math.abs(dy)>4;pending.x+=dx*2.1;pending.y+=dy*2.1;if(!raf)raf=requestAnimationFrame(flushMove)}
- else if(pointers.size===2){moved=moved||Math.abs(dx)+Math.abs(dy)>2;const c=centroid();if(prevCentroid){scrollCarry+=prevCentroid.y-c.y;while(Math.abs(scrollCarry)>=22){api("scroll",{direction:scrollCarry>0?"up":"down"}).catch(e=>toast(e.message));scrollCarry+=scrollCarry>0?-22:22}}prevCentroid=c}
+pad.addEventListener("pointerdown",e=>{
+ e.preventDefault();pad.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,type:e.pointerType});
+ moved=false;
+ if(pointers.size===1){const id=e.pointerId;dragTimer=setTimeout(()=>{if(pointers.has(id)&&pointers.size===1&&!fourTriggered){dragging=true;api("mousedown").catch(err=>toast(err.message))}},430)}
+ if(pointers.size===2&&dragTimer){clearTimeout(dragTimer);dragTimer=null}
+ if(pointers.size>=4&&!fourTriggered){if(dragTimer){clearTimeout(dragTimer);dragTimer=null}fourTriggered=true;showComposer()}
 });
-function endPointer(e){const p=pointers.get(e.pointerId);if(!p)return;const wasSingle=pointers.size===1,wasTap=wasSingle&&!moved&&!fourTriggered&&Math.hypot(e.clientX-p.startX,e.clientY-p.startY)<12;pointers.delete(e.pointerId);prevCentroid=null;if(wasTap)api("click",{button:"left"}).catch(e=>toast(e.message));if(pointers.size===0){fourTriggered=false;scrollCarry=0;moved=false}}
+pad.addEventListener("pointermove",e=>{
+ if(!pointers.has(e.pointerId)||fourTriggered)return;e.preventDefault();
+ const p=pointers.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(pointers.size===1){moved=moved||Math.abs(dx)+Math.abs(dy)>4;pending.x+=dx*2.1;pending.y+=dy*2.1;if(!raf)raf=requestAnimationFrame(flushMove)}
+ else if(pointers.size===2){moved=moved||Math.abs(dx)+Math.abs(dy)>2;const c=centroid();if(prevCentroid){scrollCarry+=prevCentroid.y-c.y;while(Math.abs(scrollCarry)>=22){api("scroll",{direction:scrollCarry>0?"up":"down"}).catch(err=>toast(err.message));scrollCarry+=scrollCarry>0?-22:22}}prevCentroid=c}
+});
+function endPointer(e){
+ const p=pointers.get(e.pointerId);if(!p)return;
+ const wasSingle=pointers.size===1;
+ const wasTap=wasSingle&&!moved&&!dragging&&!fourTriggered&&Math.hypot(e.clientX-p.startX,e.clientY-p.startY)<12;
+ if(wasSingle&&dragTimer){clearTimeout(dragTimer);dragTimer=null}
+ pointers.delete(e.pointerId);prevCentroid=null;
+ if(wasSingle&&dragging){if(raf)flushMove();api("mouseup").catch(err=>toast(err.message));dragging=false}
+ else if(wasTap)api("click",{button:"left"}).catch(err=>toast(err.message));
+ if(pointers.size===0){fourTriggered=false;scrollCarry=0;moved=false;dragging=false}
+}
 pad.addEventListener("pointerup",endPointer);pad.addEventListener("pointercancel",endPointer);pad.addEventListener("contextmenu",e=>e.preventDefault());
 if(pin){$("pin").value=pin;connect()}
 </script>
