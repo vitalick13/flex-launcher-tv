@@ -143,9 +143,13 @@ def main():
         )
         if result.returncode != 0:
             return
-        # Re-read by stable Entry ID and remove exactly one line.
-        lines = [line for line in lines if not re.match(
-            rf"^\s*Entry{re.escape(selected)}\s*=", line)]
+        # Remove the selected Entry ID only inside [Main]; other menus
+        # also have Entry1, Entry2, etc. and must remain untouched.
+        main_start, main_end = section_bounds(lines, "Main")
+        lines = (lines[:main_start + 1] +
+                 [line for line in lines[main_start + 1:main_end]
+                  if not re.match(rf"^\s*Entry{re.escape(selected)}\s*=", line)] +
+                 lines[main_end:])
         bounds = section_bounds(lines, "Main")
         if bounds is None:
             raise RuntimeError("Раздел [Main] исчез из конфигурации.")
