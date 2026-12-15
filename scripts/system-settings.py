@@ -261,7 +261,7 @@ def microphone_level_test():
         return
     rms = (sum(sample * sample for sample in samples) / len(samples)) ** 0.5
     level = min(100, int(rms * 100 / 32767))
-    info(f"Уровень микрофона за 1 секунду: примерно {level}%\\nЗапись не сохраняется.")
+    info(f"Уровень микрофона за 1 секунду: примерно {level}%\nЗапись не сохраняется.")
 
 def audio_page():
     while True:
