@@ -159,8 +159,16 @@ if main and system:
         for index in range(begin + 1, finish):
             for key, (old_value, new_value) in settings.items():
                 match = re.match(r"^(\s*" + re.escape(key) + r"\s*=\s*)(.*?)(\s+#.*)?$", lines[index])
-                if match and match.group(2).strip().lower() == old_value.lower():
-                    lines[index] = match.group(1) + new_value + match.group(3) + "\n"
+                if match:
+                    current_value = match.group(2).strip()
+                    exact_match = current_value.lower() == old_value.lower()
+                    font_match = key == "Font" and current_value.lower().endswith(old_value.lower())
+                    if exact_match or font_match:
+                        replacement = new_value
+                        if font_match:
+                            replacement = current_value[:-len(old_value)] + new_value
+                        lines[index] = match.group(1) + replacement + (match.group(3) or "") + "\n"
+
 
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
