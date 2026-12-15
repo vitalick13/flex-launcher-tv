@@ -1,4 +1,5 @@
 ## v3.2.0 (in development)
+- Added a safe 60 Hz fallback when SDL/X11 reports an unavailable display refresh rate, preventing a startup divide-by-zero crash on some HDMI/projector setups.
 - Flex Remote: switchable touchpad and cross-shaped D-pad layouts, with a central Enter button.
 - Remote arrow keys are sent to the focused application and no longer activate Flex Launcher.
 - Touchpad swipes become directional navigation only while Flex Launcher is active; taps select the focused tile with Enter.
