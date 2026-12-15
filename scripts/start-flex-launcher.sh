@@ -77,6 +77,40 @@ if main and system:
             system_entries.append(f"Entry{len(system_entries)+1}={label};/usr/share/flex-launcher/assets/icons/system.png;{command}\n")
     normalized = [f"Entry{i}={line.split('=',1)[1].strip()}\n" for i,line in enumerate(system_entries,1)]
     lines[ss+1:se] = normalized
+
+    # Refresh action icons in existing per-user configs without overwriting
+    # custom icons for unrelated entries or websites.
+    icon_root = "/usr/share/flex-launcher/assets/icons/"
+    icon_by_title = {
+        "wallpaper": "wallpaper.svg",
+        "add website": "add-website.svg",
+        "manage websites": "manage-websites.svg",
+        "settings": "settings.svg",
+        "shutdown": "power.svg",
+        "back": "back.svg",
+        "system": "system.svg",
+        "show desktop": "desktop.svg",
+        "pinterest": "pinterest.svg",
+    }
+    for section_name in ("Main", "System", "Settings"):
+        section = bounds(section_name)
+        if not section:
+            continue
+        begin, finish = section
+        for index in range(begin + 1, finish):
+            match = re.match(r"^(\\s*Entry\\d+\\s*=\\s*)([^;]+);([^;]*);(.*)$", lines[index])
+            if not match:
+                continue
+            prefix, title, old_icon, command = match.groups()
+            title_key = title.strip().lower()
+            icon_name = icon_by_title.get(title_key)
+            if "--app=" in command:
+                icon_name = "pinterest.svg" if title_key == "pinterest" else (
+                    "website.svg" if old_icon.endswith("system.png") or old_icon.endswith("pinterest.svg") else None
+                )
+            if icon_name:
+                lines[index] = f"{prefix}{title};{icon_root}{icon_name};{command.rstrip()}\\n"
+
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 PY
