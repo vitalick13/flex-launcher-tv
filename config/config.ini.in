@@ -125,11 +125,12 @@ Entry6=System;@ICONS_PREFIX@system.svg;:submenu System
 [System]
 Entry1=Settings;@ICONS_PREFIX@settings.svg;:submenu Settings
 Entry2=Quick Settings;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick
-Entry3=Shutdown;@ICONS_PREFIX@power.svg;:shutdown
-Entry4=Restart;@ICONS_PREFIX@restart.svg;:restart
-Entry5=Sleep;@ICONS_PREFIX@sleep.svg;:sleep
-Entry6=Back;@ICONS_PREFIX@back.svg;:back
-Entry7=Show desktop;@ICONS_PREFIX@desktop.svg;:desktop
+Entry3=Recent Apps;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/recent-apps.py
+Entry4=Shutdown;@ICONS_PREFIX@power.svg;:shutdown
+Entry5=Restart;@ICONS_PREFIX@restart.svg;:restart
+Entry6=Sleep;@ICONS_PREFIX@sleep.svg;:sleep
+Entry7=Back;@ICONS_PREFIX@back.svg;:back
+Entry8=Show desktop;@ICONS_PREFIX@desktop.svg;:desktop
 
 [Settings]
 Entry1=Network & Wi-Fi;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py network
