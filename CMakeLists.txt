@@ -46,6 +46,32 @@ if (UNIX)
   pkg_check_modules(SDL2_IMAGE REQUIRED IMPORTED_TARGET SDL2_image>=${MIN_SDL_IMAGE_VERSION})
   pkg_check_modules(SDL2_TTF REQUIRED IMPORTED_TARGET SDL2_ttf>=${MIN_SDL_TTF_VERSION})
   pkg_check_modules(INIH REQUIRED IMPORTED_TARGET inih)
+
+  # Validate the small Python and shell helpers during configure, not at runtime.
+  find_program(PYTHON3_EXECUTABLE python3)
+  if (PYTHON3_EXECUTABLE)
+    execute_process(
+      COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,sys; [compile(pathlib.Path(p).read_text(encoding='utf-8'), p, 'exec') for p in sys.argv[1:]]"
+        "${PROJECT_SOURCE_DIR}/scripts/manage-websites.sh"
+        "${PROJECT_SOURCE_DIR}/remote/remote_server.py"
+      RESULT_VARIABLE PYTHON_SYNTAX_RESULT
+      ERROR_VARIABLE PYTHON_SYNTAX_ERROR
+    )
+    if (NOT PYTHON_SYNTAX_RESULT EQUAL 0)
+      message(FATAL_ERROR "Python helper syntax check failed: ${PYTHON_SYNTAX_ERROR}")
+    endif ()
+  endif ()
+
+  execute_process(
+    COMMAND sh -n
+      "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
+      "${PROJECT_SOURCE_DIR}/scripts/start-remote-control.sh"
+    RESULT_VARIABLE SHELL_SYNTAX_RESULT
+    ERROR_VARIABLE SHELL_SYNTAX_ERROR
+  )
+  if (NOT SHELL_SYNTAX_RESULT EQUAL 0)
+    message(FATAL_ERROR "Shell helper syntax check failed: ${SHELL_SYNTAX_ERROR}")
+  endif ()
 endif ()
 
 # Find dependencies - Windows
