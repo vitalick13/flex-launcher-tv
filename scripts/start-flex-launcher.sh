@@ -3,6 +3,8 @@ set -eu
 # Avoid stale per-session Fontconfig overrides breaking SDL_ttf.
 unset FONTCONFIG_FILE FONTCONFIG_PATH || true
 USER_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/flex-launcher/config.ini"
+mkdir -p "$(dirname "$USER_CONFIG")"
+if [ ! -f "$USER_CONFIG" ]; then cp /usr/share/flex-launcher/config.ini "$USER_CONFIG"; fi
 REMOTE_STARTER="/usr/share/flex-launcher/scripts/start-remote-control.sh"
 if [ -x "$REMOTE_STARTER" ]; then
     "$REMOTE_STARTER" >/dev/null 2>&1 || true
@@ -184,6 +186,38 @@ if main and system:
                             replacement = current_value[:-len(old_value)] + new_value
                         lines[index] = match.group(1) + replacement + (match.group(3) or "") + "\n"
 
+
+
+    # Keep website and wallpaper management in Settings, not on the home screen
+    # or duplicated in System. Preserve unrelated custom entries.
+    system = bounds("System")
+    settings = bounds("Settings")
+    settings_actions = [
+        ("Wallpaper", ":wallpaper"),
+        ("Add Website", ":fork /usr/share/flex-launcher/scripts/add-website.sh"),
+        ("Manage Websites", ":fork /usr/share/flex-launcher/scripts/manage-websites.sh"),
+        ("Weather location", ":fork /usr/share/flex-launcher/scripts/set-weather-location.sh"),
+    ]
+    if system and settings:
+        ss, se = system
+        system_lines = [line for line in lines[ss+1:se]
+                        if not any(command in line for _, command in settings_actions)]
+        lines[ss+1:se] = system_lines
+        settings = bounds("Settings")
+        st, en = settings
+        settings_lines = lines[st+1:en]
+        for label, command in settings_actions:
+            if not any(command in line for line in settings_lines):
+                settings_lines.append(f"Entry{len(settings_lines)+1}={label};/usr/share/flex-launcher/assets/icons/settings.svg;{command}\\n")
+        normalized = []
+        number = 1
+        for line in settings_lines:
+            if re.match(r"^\\s*Entry\\d+\\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\\n")
+                number += 1
+            else:
+                normalized.append(line)
+        lines[st+1:en] = normalized
 
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
