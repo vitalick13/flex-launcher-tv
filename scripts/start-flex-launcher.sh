@@ -151,7 +151,7 @@ if main and system:
             "Color": ("#0B111E", "#141218"),
             "OverlayColor": ("#120814", "#141218"),
         },
-        "Layout": {"VCenter": ("78%", "74%")},
+        "Layout": {"VCenter": ("78%", "74%"), "MaxButtons": ("6", "12")},
         "Titles": {
             "Color": ("#FFF2F7", "#E6E0E9"),
             "Shadows": ("true", "false"),
@@ -219,25 +219,36 @@ if main and system:
                 normalized.append(line)
         lines[st+1:en] = normalized
 
-    # Add the first native system-control entry to existing user configs.
+    # Expand the Settings Center into native SDL menu categories backed by
+    # the lightweight system helper. Replace only the old generic entry.
     settings = bounds("Settings")
     if settings:
         st, en = settings
-        settings_lines = lines[st+1:en]
-        action = ":fork python3 /usr/share/flex-launcher/scripts/system-settings.py"
-        if not any(action in line for line in settings_lines):
-            settings_lines.append(
-                "Entry1=System Control;/usr/share/flex-launcher/assets/icons/settings.svg;" + action + "\n"
-            )
-            normalized = []
-            number = 1
-            for line in settings_lines:
-                if re.match(r"^\s*Entry\d+\s*=", line):
-                    normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
-                    number += 1
-                else:
-                    normalized.append(line)
-            lines[st+1:en] = normalized
+        settings_lines = [
+            line for line in lines[st+1:en]
+            if "system-settings.py" not in line
+        ]
+        categories = [
+            ("Network & Wi-Fi", "network"),
+            ("Bluetooth", "bluetooth"),
+            ("Audio", "audio"),
+            ("Display", "display"),
+        ]
+        for label, page in categories:
+            command = f":fork python3 /usr/share/flex-launcher/scripts/system-settings.py {page}"
+            if not any(command in line for line in settings_lines):
+                settings_lines.append(
+                    f"Entry{len(settings_lines)+1}={label};/usr/share/flex-launcher/assets/icons/settings.svg;{command}\n"
+                )
+        normalized = []
+        number = 1
+        for line in settings_lines:
+            if re.match(r"^\s*Entry\d+\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
+                number += 1
+            else:
+                normalized.append(line)
+        lines[st+1:en] = normalized
 
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
