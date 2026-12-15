@@ -1,5 +1,24 @@
 # Flex TV 3.0 — Product and implementation plan
 
+## Current implementation status
+
+Implemented on the `tv-3.0` branch:
+- Native SDL multi-row landscape tile layout for Home and Settings (four columns, up to three visible rows).
+- Keyboard and gamepad vertical focus navigation; horizontal focus stays within a shelf and still pages when a shelf has more entries.
+- Responsive tile sizing for common projector resolutions; restrained focus/launch animation remains lightweight.
+- Settings menu split into Network, Bluetooth, Audio and Display categories; existing per-user configs are migrated additively.
+- Compact Quick Settings menu for Wi-Fi, Bluetooth, output volume/mute and shortcuts to detailed controls.
+- System helper supports NetworkManager, BlueZ, PipeWire/WirePlumber with PulseAudio fallback, and XRandR.
+- Display mode changes have a 15-second automatic rollback unless the new mode is confirmed.
+- Debian package CI has passed on intermediate commits through the system helper and display rollback. The latest C-renderer changes are being rebuilt.
+
+Still required before a user test build:
+- Finish a single unified native SDL Settings Center and true overlay-style Quick Settings (the current detailed controls still use lightweight Zenity dialogs).
+- Add category metadata and per-row horizontal scrolling beyond the current four visible tiles.
+- Complete audio input level meter, display rotation/scale/brightness where hardware supports them, and deeper connection/device status.
+- Add widgets, Recent Apps, Ambient Mode/screensaver, Home Assistant read-only cards and remote integration.
+- Run the final Debian package build against the final head, then verify install/launch/rollback and resource use on the target Debian laptop.
+
 ## Product direction
 
 Flex TV 3.0 turns the existing lightweight SDL launcher into a living-room shell for Debian/X11. The visual target combines Apple TV/macOS polish with Android TV's multi-row discovery layout. It remains a native, low-overhead C/SDL application; system operations live in small, independently testable helpers.
