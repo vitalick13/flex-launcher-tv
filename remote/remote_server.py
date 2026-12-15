@@ -141,6 +141,17 @@ def action(payload):
                             line.split(None, 3)[3] == "Flex Launcher"), None)
         if launcher_id:
             run(["wmctrl", "-ia", launcher_id])
+    elif name == "navigate":
+        direction = str(payload.get("value", "")).lower()
+        if direction not in ("left", "right"):
+            raise ValueError("Navigation must be left or right")
+        windows = run(["wmctrl", "-l"]).stdout.decode("utf-8", "replace").splitlines()
+        launcher_id = next((line.split(None, 3)[0] for line in windows
+                            if len(line.split(None, 3)) == 4 and
+                            line.split(None, 3)[3] == "Flex Launcher"), None)
+        if launcher_id:
+            run(["wmctrl", "-ia", launcher_id])
+        run(["xdotool", "key", "--clearmodifiers", direction.capitalize()])
     elif name == "close":
         run(["wmctrl", "-c", ":ACTIVE:"])
     elif name == "state":
