@@ -120,18 +120,18 @@ Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.
 Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
 Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
 Entry5=Telegram;@ICONS_PREFIX@telegram.svg;chromium --kiosk --app="https://web.telegram.org"
-Entry6=System;@ICONS_PREFIX@system.png;:submenu System
+Entry6=System;@ICONS_PREFIX@system.svg;:submenu System
 
 [System]
-Entry1=Wallpaper;@ICONS_PREFIX@system.png;:wallpaper
-Entry2=Add Website;@ICONS_PREFIX@system.png;:fork /usr/share/flex-launcher/scripts/add-website.sh
-Entry3=Manage Websites;@ICONS_PREFIX@system.png;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
-Entry4=Settings;@ICONS_PREFIX@system.png;:submenu Settings
-Entry5=Shutdown;@ICONS_PREFIX@system.png;:shutdown
+Entry1=Wallpaper;@ICONS_PREFIX@wallpaper.svg;:wallpaper
+Entry2=Add Website;@ICONS_PREFIX@add-website.svg;:fork /usr/share/flex-launcher/scripts/add-website.sh
+Entry3=Manage Websites;@ICONS_PREFIX@manage-websites.svg;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
+Entry4=Settings;@ICONS_PREFIX@settings.svg;:submenu Settings
+Entry5=Shutdown;@ICONS_PREFIX@power.svg;:shutdown
 Entry6=Restart;@ICONS_PREFIX@restart.png;:restart
 Entry7=Sleep;@ICONS_PREFIX@sleep.png;:sleep
-Entry8=Back;@ICONS_PREFIX@system.png;:back
-Entry9=Show desktop;@ICONS_PREFIX@system.png;:desktop
+Entry8=Back;@ICONS_PREFIX@back.svg;:back
+Entry9=Show desktop;@ICONS_PREFIX@desktop.svg;:desktop
 
 [Settings]
-Entry1=Back;@ICONS_PREFIX@system.png;:back
+Entry1=Back;@ICONS_PREFIX@back.svg;:back
