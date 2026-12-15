@@ -15,7 +15,7 @@ header{height:48px;max-width:620px;margin:auto;display:flex;align-items:center;j
 .brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:750;letter-spacing:-.3px}
 .logo{width:30px;height:30px;border-radius:10px;background:var(--blue);display:grid;place-items:center;color:white;font-size:18px}
 .status{font-size:11px;color:#aab3c2;background:#202733;border:1px solid var(--line);border-radius:99px;padding:6px 10px}
-main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px);margin:0 auto;display:grid;grid-template-rows:50px minmax(0,1fr) 48px 58px;gap:10px;padding-bottom:4px}
+main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px);margin:0 auto;display:grid;grid-template-rows:50px minmax(0,1fr) 52px;gap:10px;padding-bottom:4px}
 .top-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .action{border:1px solid var(--line);border-radius:15px;background:linear-gradient(180deg,#222832,#171b23);color:var(--on);display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:650;min-width:0;touch-action:manipulation}
 .action:active,.nav:active{background:#303a49;transform:scale(.985)}
@@ -46,7 +46,7 @@ main{width:100%;max-width:620px;height:calc(100dvh - var(--safe-top) - var(--saf
 .secondary{border:1px solid var(--line);border-radius:99px;padding:12px 22px;background:#222832;color:var(--on);font-weight:600;width:100%;margin-top:8px}
 .toast{position:fixed;bottom:calc(14px + var(--safe-bottom));left:50%;transform:translateX(-50%);background:#303947;color:var(--on);padding:10px 15px;border-radius:99px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .18s;white-space:nowrap;z-index:20}
 .toast.show{opacity:1}
-@media(max-height:650px){header{height:40px}.brand{font-size:15px}.logo{width:26px;height:26px}main{height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 46px);grid-template-rows:44px minmax(0,1fr) 42px 48px;gap:7px}.pad-symbol{width:30px;height:30px;margin-bottom:5px}.pad-inner small{font-size:10px}.pad-hint{bottom:8px}}
+@media(max-height:650px){header{height:40px}.brand{font-size:15px}.logo{width:26px;height:26px}main{height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 46px);grid-template-rows:44px minmax(0,1fr) 48px;gap:7px}.pad-symbol{width:30px;height:30px;margin-bottom:5px}.pad-inner small{font-size:10px}.pad-hint{bottom:8px}}
 </style>
 </head>
 <body>
