@@ -19,11 +19,13 @@ with tempfile.TemporaryDirectory() as temp:
     (brands / "telegram.svg").write_text("<svg/>", encoding="utf-8")
     (brands / "youtube.svg").write_text("<svg id=brand/>", encoding="utf-8")
     (brands / "openai.svg").write_text("<svg/>", encoding="utf-8")
+    (brands / "x.svg").write_text("<svg/>", encoding="utf-8")
     (brands / "vk.svg").write_text("<svg/>", encoding="utf-8")
     module.ROOT = root
     module.BRANDS = brands
     assert module.resolve("https://music.youtube.com", "YouTube Music").parent.name == "brands"
     assert module.resolve("https://chatgpt.com", "ChatGPT").name == "openai.svg"
+    assert module.resolve("https://twitter.com", "Twitter").name == "x.svg"
     assert module.resolve("https://web.telegram.org/a", "Telegram A").name == "telegram.svg"
     assert module.resolve("https://webk.telegram.org", "Telegram K").name == "telegram.svg"
     assert module.resolve("https://vk.ru", "VK").name == "vk.svg"
