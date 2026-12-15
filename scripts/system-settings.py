@@ -11,6 +11,7 @@ import re
 import signal
 import shutil
 import subprocess
+import struct
 import sys
 import time
 
@@ -212,9 +213,38 @@ def audio_devices(kind):
                 pass
     return [], None
 
+def microphone_level_test():
+    """Read a short sample from the default source and discard it immediately."""
+    if not has("parec"):
+        info("Утилита parec не найдена; тест уровня входа недоступен.", True)
+        return
+    try:
+        process = subprocess.Popen(
+            ["parec", "--device=@DEFAULT_SOURCE@", "--raw", "--format=s16le",
+             "--rate=8000", "--channels=1"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        )
+        data = process.stdout.read(16000) if process.stdout else b""
+        process.terminate()
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=2)
+    except OSError as exc:
+        info("Не удалось прочитать микрофон: " + str(exc), True)
+        return
+    samples = struct.unpack("<" + "h" * (len(data) // 2), data[:len(data) // 2 * 2]) if len(data) >= 2 else ()
+    if not samples:
+        info("Нет данных с выбранного микрофона. Проверь устройство ввода и разрешения.")
+        return
+    rms = (sum(sample * sample for sample in samples) / len(samples)) ** 0.5
+    level = min(100, int(rms * 100 / 32767))
+    info(f"Уровень микрофона за 1 секунду: примерно {level}%\\nЗапись не сохраняется.")
+
 def audio_page():
     while True:
-        rows = [("Select audio output", "output"), ("Select microphone input", "input")]
+        rows = [("Select audio output", "output"), ("Select microphone input", "input")]\n        if has("parec"):\n            rows.append(("Test microphone level (1 second)", "level"))
         if has("wpctl"):
             _, vol, _ = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
             rows.append(("Output volume: " + (vol or "unknown"), "volume"))
@@ -227,7 +257,7 @@ def audio_page():
         action = choose("Audio", rows)
         if action in (None, "back"):
             return
-        if action in ("output", "input"):
+        if action == "level":\n            microphone_level_test()\n        elif action in ("output", "input"):
             devices, backend = audio_devices(action)
             if not devices:
                 info("Аудиоустройства не обнаружены. Проверь PipeWire/WirePlumber или PulseAudio.")
