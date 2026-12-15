@@ -26,7 +26,7 @@ def _set_panels_hidden(hidden):
                            text=True, capture_output=True, env=ENV, check=False)
     saved = []
     for line in query.stdout.splitlines():
-        match = re.match(r"^(/panels/panel-\\d+/autohide-behavior)\\s+\\(int\\)\\s*=\\s*(\\d+)", line)
+        match = re.match(r"^(/panels/panel-\d+/autohide-behavior)\s+\(int\)\s*=\s*(\d+)", line)
         if match:
             path, value = match.groups()
             saved.append((path, value))
@@ -337,7 +337,7 @@ def xfce_resolution_property(output):
     if not has("xfconf-query"):
         return None
     _, listing, _ = run(["xfconf-query", "-c", "displays", "-lv"])
-    match = re.search(r"^(.*/" + re.escape(output) + r"/Resolution)\\s+\\(string\\)", listing, re.M)
+    match = re.search(r"^(.*/" + re.escape(output) + r"/Resolution)\s+\(string\)", listing, re.M)
     return match.group(1) if match else None
 
 def set_persisted_resolution(prop, mode):
@@ -364,13 +364,13 @@ def display_page():
         current = None
         current_modes = {}
         for line in out.splitlines():
-            m = re.match(r"^(\\S+)\\s+connected(?:\\s+primary)?(?:\\s+(\\d+x\\d+\\+\\d+\\+\\d+))?", line)
+            m = re.match(r"^(\S+)\s+connected(?:\s+primary)?(?:\s+(\d+x\d+\+\d+\+\d+))?", line)
             if m:
                 current = m.group(1)
                 current_modes[current] = (m.group(2) or "").split("+", 1)[0]
                 rows.append((f"{current} · current {current_modes[current] or 'connected'}", "output:" + current))
             elif current and line.startswith("   "):
-                mode = re.match(r"\\s+(\\d+x\\d+)\\s+(.+)", line)
+                mode = re.match(r"\s+(\d+x\d+)\s+(.+)", line)
                 if mode:
                     rows.append((f"{current} · {mode.group(1)}", "mode:" + current + ":" + mode.group(1)))
         rows.append(("Back", "back"))
