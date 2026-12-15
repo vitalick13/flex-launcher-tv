@@ -1,3 +1,8 @@
+## v3.1.4 (2026-12-15)
+- Rework Dashboard status header: remove duplicate branding and separate clock/date from weather and remote PIN.
+- Move the Dashboard favourites shelf lower and center the Apps/Settings 4×3 grid with wider tiles sized for 1280×720.
+- Tighten the focus outline to the tile surface and issue a fresh remote PIN on each remote-service startup.
+
 ## v3.1.3 (2026-12-15)
 - Fix Apps Library return navigation from the left edge of every row and guard missing parent-menu pointers.
 - Rebalance the 4×3 catalogue grid so all three rows fit on 720p displays with clear gutters.
