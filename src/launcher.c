@@ -61,6 +61,8 @@ static void choose_wallpaper(void);
 static void load_saved_wallpaper(void);
 static int weather_fetch_thread(void *data);
 static void update_weather(void);
+static int media_fetch_thread(void *data);
+static void update_media_widget(void);
 static void start_weather_update(void);
 static void poll_gamepad(void);
 static void init_gamepad(Gamepad **gamepad, int device_index);
@@ -241,6 +243,12 @@ static SDL_Rect weather_rect = { 48, 68, 0, 0 };
 static SDL_Texture *remote_pin_texture = NULL;
 static SDL_Rect remote_pin_rect = { 48, 102, 0, 0 };
 static Uint32 weather_last_update = 0;
+static SDL_Thread *media_thread = NULL;
+static SDL_atomic_t media_ready;
+static char media_result[256] = "";
+static SDL_Texture *media_texture = NULL;
+static SDL_Rect media_rect = { 48, 136, 0, 0 };
+static Uint32 media_last_update = 0;
 #endif
 
 
@@ -1549,6 +1557,15 @@ static void draw_screen()
                                       remote_pin_rect.w, remote_pin_rect.h };
                 SDL_RenderCopy(renderer, remote_pin_texture, NULL, &pin_rect);
             }
+            if (media_texture != NULL) {
+                const int max_width = header.w * 52 / 100;
+                SDL_Rect source = { 0, 0, media_rect.w < max_width ? media_rect.w : max_width,
+                                    media_rect.h };
+                SDL_Rect destination = { header.x + 34,
+                    header.y + header.h - media_rect.h - 14,
+                    source.w, media_rect.h };
+                SDL_RenderCopy(renderer, media_texture, &source, &destination);
+            }
 #endif
             if (brand_texture != NULL) {
                 SDL_Rect brand = { header.x + header.w - brand_rect.w - 30,
@@ -1757,6 +1774,51 @@ static void start_weather_update(void)
         SDL_AtomicSet(&weather_ready, 0);
         weather_thread = SDL_CreateThread(weather_fetch_thread, "Weather", NULL);
         weather_last_update = SDL_GetTicks();
+    }
+}
+
+static int media_fetch_thread(void *data)
+{
+    UNUSED(data);
+    char output[256] = {0};
+    FILE *pipe = popen("playerctl metadata --format '{{artist}} — {{title}}' 2>/dev/null", "r");
+    if (pipe != NULL) {
+        if (fgets(output, sizeof(output), pipe) != NULL)
+            output[strcspn(output, "\r\n")] = '\0';
+        pclose(pipe);
+    }
+    copy_string(media_result, output, sizeof(media_result));
+    SDL_AtomicSet(&media_ready, 1);
+    return 0;
+}
+
+static void update_media_widget(void)
+{
+    if (!config.music_widget_enabled)
+        return;
+    if (media_thread == NULL && (media_last_update == 0 ||
+        SDL_GetTicks() - media_last_update > 5000)) {
+        SDL_AtomicSet(&media_ready, 0);
+        media_thread = SDL_CreateThread(media_fetch_thread, "Media Widget", NULL);
+        media_last_update = SDL_GetTicks();
+    }
+    if (media_thread != NULL && SDL_AtomicGet(&media_ready)) {
+        SDL_WaitThread(media_thread, NULL);
+        media_thread = NULL;
+        if (media_texture != NULL) {
+            SDL_DestroyTexture(media_texture);
+            media_texture = NULL;
+        }
+        if (media_result[0] != '\0') {
+            SDL_Color color = { 218, 226, 239, 235 };
+            SDL_Surface *surface = TTF_RenderUTF8_Blended(title_info.font, media_result, color);
+            if (surface != NULL) {
+                media_texture = SDL_CreateTextureFromSurface(renderer, surface);
+                media_rect.w = surface->w;
+                media_rect.h = surface->h;
+                SDL_FreeSurface(surface);
+            }
+        }
     }
 }
 
@@ -2537,6 +2599,7 @@ int main(int argc, char *argv[])
                 update_clock(false);
 #ifdef __unix__
             update_weather();
+            update_media_widget();
 #endif
         }
         if (state.application_launching &&
