@@ -31,11 +31,11 @@ The wallpaper is hosted by Wallpaper Alchemy and is not bundled into the Debian 
 
 With `OnLaunch=None`, Flex Launcher keeps its fullscreen window alive while a launched app receives focus. Closing that app should reveal the still-running launcher. Minimizing the app reveals the launcher underneath. This relies on normal X11 window-manager focus behavior.
 
-Removing `--new-window` from Falkon shortcuts avoids explicitly requesting a new browser window; Falkon decides whether to reuse its running process and how to handle the URL. Flex Launcher itself does not track application windows or guarantee that selecting an app restores a specific minimized tab. That stronger behavior would require window-manager integration (for example, matching app windows by WM_CLASS and activating them before launching another process).
+Removing `--new-window` from Falkon shortcuts avoids explicitly requesting a new browser window; Falkon decides whether to reuse its running process and how to handle the URL. This avoids deliberately spawning a separate Falkon process, but it does not yet implement per-shortcut window tracking or guarantee restoration of a particular minimized browser window. That stronger behavior requires window-manager integration (for example, matching app windows by WM_CLASS and activating them before launching another process).
 
 ## Keyboard and phone control
 
-Flex Launcher has no text fields, so it does not need an on-screen keyboard in its own menu. Text entry happens inside Falkon. On Debian/X11, an on-screen keyboard such as Onboard can be added and configured to appear when a text field is focused. A phone can also act as a remote keyboard if its remote-input app/plugin supports the current X11 session.
+Flex Launcher itself has no text fields, so no keyboard is needed in its menu. For typing into Falkon, use KDE Connect on the iPhone: open the paired Debian device, choose Remote Input, then switch to its keyboard. The iOS app supports a virtual touchpad and keyboard. If the remote-input control is missing, check that the KDE Connect iOS app and Debian desktop component are up to date and that the Remote Input plugin is enabled. See the [KDE Connect iOS listing](https://apps.apple.com/app/kde-connect/id1580245991).
 
 ## Current limitations
 
