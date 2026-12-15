@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include <time.h>
+#include <sys/stat.h>
 #include <SDL.h>
 #include <SDL_syswm.h>
 #include <SDL_image.h>
@@ -37,6 +38,8 @@ static void load_back_menu(Menu *menu);
 static void draw_screen(void);
 static void handle_keypress(SDL_Keysym *key);
 static void execute_command(const char *command);
+static void choose_wallpaper(void);
+static void load_saved_wallpaper(void);
 static void poll_gamepad(void);
 static void init_gamepad(Gamepad **gamepad, int device_index);
 static void connect_gamepad(int device_index, bool open, bool raise_error);
@@ -818,6 +821,87 @@ static void draw_screen()
     }
 }
 
+
+/* Store user wallpaper selection outside /usr/share so package upgrades preserve it. */
+static bool wallpaper_settings_path(char *path, size_t size)
+{
+    const char *home = getenv("HOME");
+    if (home == NULL || *home == '\0')
+        return false;
+    char directory[MAX_PATH_CHARS + 1];
+    if (snprintf(directory, sizeof(directory), "%s/.config", home) >= (int) sizeof(directory))
+        return false;
+    mkdir(directory, 0700);
+    if (snprintf(directory, sizeof(directory), "%s/.config/flex-launcher", home) >= (int) sizeof(directory))
+        return false;
+    mkdir(directory, 0700);
+    return snprintf(path, size, "%s/wallpaper.path", directory) < (int) size;
+}
+
+static void load_saved_wallpaper(void)
+{
+    char path[MAX_PATH_CHARS + 1];
+    char image[MAX_PATH_CHARS + 1];
+    if (!wallpaper_settings_path(path, sizeof(path)))
+        return;
+    FILE *file = fopen(path, "r");
+    if (file == NULL)
+        return;
+    if (fgets(image, sizeof(image), file) != NULL) {
+        image[strcspn(image, "\r\n")] = '\0';
+        if (*image != '\0' && file_exists(image)) {
+            free(config.background_image);
+            config.background_image = strdup(image);
+            config.background_mode = BACKGROUND_IMAGE;
+        }
+    }
+    fclose(file);
+}
+
+static void choose_wallpaper(void)
+{
+    char selected[MAX_PATH_CHARS + 1] = {0};
+    char settings_path[MAX_PATH_CHARS + 1];
+    SDL_HideWindow(window);
+    FILE *picker = popen("zenity --file-selection --title='Choose wallpaper' --file-filter='Image files | *.png *.jpg *.jpeg *.webp *.bmp'", "r");
+    if (picker == NULL) {
+        SDL_ShowWindow(window);
+        log_error("Could not start wallpaper picker (install zenity)");
+        return;
+    }
+    if (fgets(selected, sizeof(selected), picker) != NULL)
+        selected[strcspn(selected, "\r\n")] = '\0';
+    int picker_status = pclose(picker);
+    SDL_ShowWindow(window);
+    SDL_RaiseWindow(window);
+    if (picker_status != 0 || *selected == '\0')
+        return;
+
+    SDL_Texture *new_background = load_texture_from_file(selected);
+    if (new_background == NULL)
+        return;
+
+    if (config.background_mode == BACKGROUND_SLIDESHOW)
+        quit_slideshow();
+    if (background_texture != NULL)
+        SDL_DestroyTexture(background_texture);
+    background_texture = new_background;
+    free(config.background_image);
+    config.background_image = strdup(selected);
+    config.background_mode = BACKGROUND_IMAGE;
+    set_draw_color();
+
+    if (wallpaper_settings_path(settings_path, sizeof(settings_path))) {
+        FILE *file = fopen(settings_path, "w");
+        if (file != NULL) {
+            fprintf(file, "%s\n", selected);
+            fclose(file);
+        }
+        else
+            log_error("Could not save wallpaper setting to %s", settings_path);
+    }
+}
+
 // A function to execute the user's command
 static void execute_command(const char *command)
 {
@@ -856,6 +940,8 @@ static void execute_command(const char *command)
             scmd_restart();
         else if (!strcmp(special_command, SCMD_SLEEP))
             scmd_sleep();
+        else if (!strcmp(special_command, SCMD_WALLPAPER))
+            choose_wallpaper();
     }
 
     // Launch external application
@@ -1220,6 +1306,7 @@ int main(int argc, char *argv[])
     // Parse config file for settings and menu entries
     parse_config_file(config_file_path);
     free(config_file_path);
+    load_saved_wallpaper();
 
     // Get default menu
     if (config.default_menu == NULL)
