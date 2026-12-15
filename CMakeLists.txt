@@ -2,13 +2,14 @@
 cmake_minimum_required(VERSION 3.18)
 project("Flex Launcher" 
   LANGUAGES C
-  VERSION 3.1.0
+  VERSION 3.1.1
   DESCRIPTION "Customizable HTPC Application Launcher"
   HOMEPAGE_URL "https://github.com/vitalick13/flex-launcher-tv"
 )
 set(EXECUTABLE_TITLE "flex-launcher")
 set(UXPLAY_STAGE_ROOT "" CACHE PATH "DESTDIR staging root containing the pinned UxPlay binary")
 set(UXPLAY_SOURCE_ARCHIVE "" CACHE FILEPATH "Corresponding source archive for bundled UxPlay")
+set(BRAND_ICONS_DIR "" CACHE PATH "Directory containing the curated offline SVG brand icon pack")
 set(EXECUTABLE_OUTPUT_PATH "${PROJECT_BINARY_DIR}")
 include_directories(${PROJECT_BINARY_DIR})
 
@@ -302,6 +303,9 @@ if (UNIX)
     DESTINATION "/etc/xdg/autostart"
   )
   install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets" DESTINATION "${INSTALL_DIR_ASSETS}")
+  if (BRAND_ICONS_DIR AND EXISTS "${BRAND_ICONS_DIR}")
+    install(DIRECTORY "${BRAND_ICONS_DIR}/" DESTINATION "${INSTALL_DIR_ASSETS}/assets/icons/brands")
+  endif ()
   install(DIRECTORY "${PROJECT_SOURCE_DIR}/remote" DESTINATION "${INSTALL_DIR_SHARE}")
 endif ()
 if (PACKAGE)
