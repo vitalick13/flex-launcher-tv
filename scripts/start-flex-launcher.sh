@@ -101,7 +101,7 @@ if main and system:
     normalized = []
     entry_number = 1
     for line in system_entries:
-        if re.match(r"^\s*Entry\d+\s*=", line):
+                if re.match(r"^\s*Entry\d+\s*=", line):
             value = line.split("=", 1)[1].strip()
             normalized.append(f"Entry{entry_number}={value}\n")
             entry_number += 1
@@ -212,7 +212,7 @@ if main and system:
         normalized = []
         number = 1
         for line in settings_lines:
-            if re.match(r"^\s*Entry\d+\s*=", line):
+                if re.match(r"^\s*Entry\d+\s*=", line):
                 normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
                 number += 1
             else:
@@ -243,7 +243,7 @@ if main and system:
         normalized = []
         number = 1
         for line in settings_lines:
-            if re.match(r"^\s*Entry\d+\s*=", line):
+                if re.match(r"^\s*Entry\d+\s*=", line):
                 normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
                 number += 1
             else:
@@ -263,7 +263,7 @@ if main and system:
             normalized = []
             number = 1
             for line in system_lines:
-                if re.match(r"^\s*Entry\d+\s*=, line):
+                if re.match(r"^\s*Entry\d+\s*=", line):
                     normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
                     number += 1
                 else:
