@@ -26,6 +26,8 @@ static void refresh_window_geometry(void);
 static void create_vignette(void);
 static void create_brand_label(void);
 static void draw_material_card(SDL_Rect rect);
+static void update_wallpaper_palette(const char *path);
+static void invalidate_menu_textures(void);
 #ifdef __unix__
 static void create_app_overlay(void);
 static void update_app_overlay(void);
@@ -226,6 +228,8 @@ Uint32 delay_period;
 Uint32 repeat_period;
 static Uint32 menu_animation_started = 0;
 static bool dashboard_catalog_transition = false;
+static SDL_Color wallpaper_accent = { 66, 126, 196, 255 };
+static SDL_Color wallpaper_subaccent = { 205, 224, 248, 255 };
 
 #ifdef __unix__
 static SDL_Thread *weather_thread = NULL;
@@ -403,11 +407,83 @@ static void create_vignette(void)
         SDL_SetTextureBlendMode(vignette_texture, SDL_BLENDMODE_BLEND);
 }
 
-/* Material 3 surface container used behind each home-screen app tile. */
+/* Extract a restrained accent from the most common saturated wallpaper colour. */
+static void update_wallpaper_palette(const char *path)
+{
+    if (!config.auto_wallpaper_theme || path == NULL || *path == '\0')
+        return;
+    SDL_Surface *loaded = IMG_Load(path);
+    if (loaded == NULL)
+        return;
+    SDL_Surface *surface = SDL_ConvertSurfaceFormat(loaded, SDL_PIXELFORMAT_RGBA32, 0);
+    SDL_FreeSurface(loaded);
+    if (surface == NULL)
+        return;
+
+    unsigned int bins[4096] = {0};
+    unsigned int best_count = 0;
+    unsigned int best_bin = 0;
+    const int step_x = surface->w > 96 ? surface->w / 96 : 1;
+    const int step_y = surface->h > 96 ? surface->h / 96 : 1;
+    for (int y = 0; y < surface->h; y += step_y) {
+        const Uint32 *row = (const Uint32 *)((const Uint8 *)surface->pixels + y * surface->pitch);
+        for (int x = 0; x < surface->w; x += step_x) {
+            Uint8 red, green, blue, alpha;
+            SDL_GetRGBA(row[x], surface->format, &red, &green, &blue, &alpha);
+            const Uint8 maximum = MAX(red, MAX(green, blue));
+            const Uint8 minimum = MIN(red, MIN(green, blue));
+            if (alpha < 180 || maximum < 42 || maximum - minimum < 26 || minimum > 232)
+                continue;
+            const unsigned int bin = ((unsigned int)(red >> 4) << 8) |
+                                     ((unsigned int)(green >> 4) << 4) |
+                                     (unsigned int)(blue >> 4);
+            const unsigned int count = ++bins[bin];
+            if (count > best_count) {
+                best_count = count;
+                best_bin = bin;
+            }
+        }
+    }
+    SDL_FreeSurface(surface);
+    if (best_count == 0)
+        return;
+
+    wallpaper_accent.r = (Uint8)((((best_bin >> 8) & 15u) << 4) + 8u);
+    wallpaper_accent.g = (Uint8)((((best_bin >> 4) & 15u) << 4) + 8u);
+    wallpaper_accent.b = (Uint8)(((best_bin & 15u) << 4) + 8u);
+    wallpaper_accent.a = 255;
+    /* A softer, lighter companion colour is used for optional label tinting. */
+    wallpaper_subaccent.r = (Uint8)(wallpaper_accent.r + (255 - wallpaper_accent.r) * 0.58f);
+    wallpaper_subaccent.g = (Uint8)(wallpaper_accent.g + (255 - wallpaper_accent.g) * 0.58f);
+    wallpaper_subaccent.b = (Uint8)(wallpaper_accent.b + (255 - wallpaper_accent.b) * 0.58f);
+    wallpaper_subaccent.a = 255;
+}
+
+static void invalidate_menu_textures(void)
+{
+    for (Menu *menu = config.first_menu; menu != NULL; menu = menu->next) {
+        for (Entry *entry = menu->first_entry; entry != NULL; entry = entry->next) {
+            if (entry->icon) SDL_DestroyTexture(entry->icon);
+            if (entry->icon_selected) SDL_DestroyTexture(entry->icon_selected);
+            if (entry->title_texture) SDL_DestroyTexture(entry->title_texture);
+            entry->icon = NULL;
+            entry->icon_selected = NULL;
+            entry->title_texture = NULL;
+        }
+        menu->rendered = false;
+    }
+}
+
+/* Material 3 surface container tinted from the current wallpaper palette. */
 static void draw_material_card(SDL_Rect rect)
 {
     const int radius = 24;
-    const SDL_Color surface = { 33, 31, 38, 218 };
+    const SDL_Color surface = {
+        (Uint8)(24 + wallpaper_accent.r * 0.20f),
+        (Uint8)(26 + wallpaper_accent.g * 0.20f),
+        (Uint8)(34 + wallpaper_accent.b * 0.20f),
+        226
+    };
     SDL_SetRenderDrawColor(renderer, surface.r, surface.g, surface.b, surface.a);
     SDL_Rect middle = { rect.x, rect.y + radius, rect.w, rect.h - radius * 2 };
     SDL_RenderFillRect(renderer, &middle);
@@ -1188,6 +1264,8 @@ static void render_buttons(Menu *menu)
     Entry *entry;
     int h;
     TextInfo menu_title_info = title_info;
+    if (config.auto_wallpaper_theme && config.accent_text_enabled)
+        menu_title_info.color = &wallpaper_subaccent;
     bool tv_shelf = menu == default_menu ||
         (menu->name != NULL &&
          (strcmp(menu->name, "Apps") == 0 || strcmp(menu->name, "Settings") == 0 ||
@@ -1697,6 +1775,11 @@ static void choose_wallpaper(void)
     config.background_image = strdup(selected);
     config.background_mode = BACKGROUND_IMAGE;
     set_draw_color();
+
+    update_wallpaper_palette(selected);
+    invalidate_menu_textures();
+    if (current_menu != NULL)
+        load_menu(current_menu, false, false);
 
     if (wallpaper_settings_path(settings_path, sizeof(settings_path))) {
         FILE *file = fopen(settings_path, "w");
@@ -2213,6 +2296,10 @@ int main(int argc, char *argv[])
         SDL_Surface *surface = load_next_slideshow_background(slideshow, false);
         background_texture = load_texture(surface);
     }
+
+    // Derive the accent palette before the first menu textures are rendered.
+    if (config.background_mode == BACKGROUND_IMAGE)
+        update_wallpaper_palette(config.background_image);
 
     // Initialize screensaver
     if (config.screensaver_enabled)
