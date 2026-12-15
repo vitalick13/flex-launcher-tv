@@ -117,11 +117,11 @@ Hotkey1=#1B;:quit
 
 # Main TV menu
 [@DEFAULT_MENU@]
-Entry1=YouTube;@ICONS_PREFIX@system.png;falkon "https://www.youtube.com"
-Entry2=Kinopoisk;@ICONS_PREFIX@system.png;falkon "https://hd.kinopoisk.ru"
-Entry3=Spotify;@ICONS_PREFIX@system.png;falkon "https://open.spotify.com"
-Entry4=ChatGPT;@ICONS_PREFIX@system.png;falkon "https://chatgpt.com"
-Entry5=Telegram;@ICONS_PREFIX@system.png;falkon "https://web.telegram.org"
+Entry1=YouTube;@ICONS_PREFIX@youtube.svg;falkon "https://www.youtube.com"
+Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;falkon "https://hd.kinopoisk.ru"
+Entry3=Spotify;@ICONS_PREFIX@spotify.svg;falkon "https://open.spotify.com"
+Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;falkon "https://chatgpt.com"
+Entry5=Telegram;@ICONS_PREFIX@telegram.svg;falkon "https://web.telegram.org"
 Entry6=System;@ICONS_PREFIX@system.png;:submenu System
 
 [System]
