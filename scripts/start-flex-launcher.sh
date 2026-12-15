@@ -124,6 +124,7 @@ if main and system:
         "restart": "restart.svg",
         "sleep": "sleep.svg",
         "pinterest": "pinterest.svg",
+        "airplay": "airplay.svg",
     }
     for section_name in ("Main", "System", "Settings"):
         section = bounds(section_name)
@@ -148,10 +149,10 @@ if main and system:
     # User-customized values are deliberately left untouched.
     theme_updates = {
         "Background": {
-            "Color": ("#0B111E", "#141218"),
-            "OverlayColor": ("#120814", "#141218"),
+            "Color": ("#0B111E", "#08090D"),
+            "OverlayColor": ("#120814", "#08090D"),
         },
-        "Layout": {"VCenter": ("78%", "74%")},
+        "Layout": {"VCenter": ("78%", "74%"), "MaxButtons": ("6", "12")},
         "Titles": {
             "Color": ("#FFF2F7", "#E6E0E9"),
             "Shadows": ("true", "false"),
@@ -163,9 +164,9 @@ if main and system:
             "Font": ("SourceSansPro-Regular.ttf", "Inter-Regular.ttf"),
         },
         "Highlight": {
-            "FillColor": ("#B83D78", "#D0BCFF"),
-            "FillOpacity": ("32%", "26%"),
-            "OutlineColor": ("#E88CB7", "#D0BCFF"),
+            "FillColor": ("#B83D78", "#0A84FF"),
+            "FillOpacity": ("32%", "22%"),
+            "OutlineColor": ("#E88CB7", "#0A84FF"),
         },
     }
     for section_name, settings in theme_updates.items():
@@ -188,6 +189,49 @@ if main and system:
 
 
 
+    # Migrate the immediately previous Material 3 defaults as well.
+    # Customized values outside these exact old defaults are left untouched.
+    previous_palette = {
+        "Background": {
+            "Color": ("#141218", "#08090D"),
+            "OverlayColor": ("#141218", "#08090D"),
+        },
+        "Highlight": {
+            "FillColor": ("#D0BCFF", "#0A84FF"),
+            "OutlineColor": ("#D0BCFF", "#0A84FF"),
+        },
+    }
+    for section_name, settings in previous_palette.items():
+        section = bounds(section_name)
+        if not section:
+            continue
+        begin, finish = section
+        for index in range(begin + 1, finish):
+            for key, (old_value, new_value) in settings.items():
+                match = re.match(r"^(\s*" + re.escape(key) + r"\s*=\s*)(.*?)(\s+#.*)?$", lines[index])
+                if match and match.group(2).strip().lower() == old_value.lower():
+                    lines[index] = match.group(1) + new_value + (match.group(3) or "") + "\n"
+
+    # Add the AirPlay receiver tile to existing per-user Home menus.
+    main = bounds("Main")
+    if main:
+        ms, me = main
+        main_lines = lines[ms+1:me]
+        airplay_command = ":fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle"
+        if not any(airplay_command in line for line in main_lines):
+            system_index = next((i for i, line in enumerate(main_lines)
+                                 if re.search(r";\s*:submenu\s+System\s*$", line)), len(main_lines))
+            main_lines.insert(system_index, f"Entry{len(main_lines)+1}=AirPlay;/usr/share/flex-launcher/assets/icons/airplay.svg;{airplay_command}\n")
+        normalized = []
+        number = 1
+        for line in main_lines:
+            if re.match(r"^\s*Entry\d+\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
+                number += 1
+            else:
+                normalized.append(line)
+        lines[ms+1:me] = normalized
+
     # Keep website and wallpaper management in Settings, not on the home screen
     # or duplicated in System. Preserve unrelated custom entries.
     system = bounds("System")
@@ -197,6 +241,8 @@ if main and system:
         ("Add Website", ":fork /usr/share/flex-launcher/scripts/add-website.sh"),
         ("Manage Websites", ":fork /usr/share/flex-launcher/scripts/manage-websites.sh"),
         ("Weather location", ":fork /usr/share/flex-launcher/scripts/set-weather-location.sh"),
+        ("Check updates", ":fork python3 /usr/share/flex-launcher/scripts/update-manager.py check"),
+        ("Download updates", ":fork python3 /usr/share/flex-launcher/scripts/update-manager.py download"),
     ]
     if system and settings:
         ss, se = system
@@ -218,6 +264,64 @@ if main and system:
             else:
                 normalized.append(line)
         lines[st+1:en] = normalized
+
+    # Expand the Settings Center into native SDL menu categories backed by
+    # the lightweight system helper. Replace only the old generic entry.
+    settings = bounds("Settings")
+    if settings:
+        st, en = settings
+        settings_lines = [
+            line for line in lines[st+1:en]
+            if "system-settings.py" not in line
+        ]
+        categories = [
+            ("Network & Wi-Fi", "network"),
+            ("Bluetooth", "bluetooth"),
+            ("Audio", "audio"),
+            ("Display", "display"),
+        ]
+        for label, page in categories:
+            command = f":fork python3 /usr/share/flex-launcher/scripts/system-settings.py {page}"
+            if not any(command in line for line in settings_lines):
+                settings_lines.append(
+                    f"Entry{len(settings_lines)+1}={label};/usr/share/flex-launcher/assets/icons/settings.svg;{command}\n"
+                )
+        normalized = []
+        number = 1
+        for line in settings_lines:
+            if re.match(r"^\s*Entry\d+\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
+                number += 1
+            else:
+                normalized.append(line)
+        lines[st+1:en] = normalized
+
+    # Add Quick Settings to the System menu without disturbing custom actions.
+    system = bounds("System")
+    if system:
+        ss, se = system
+        system_lines = lines[ss+1:se]
+        quick_action = ":fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick"
+        recent_action = ":fork python3 /usr/share/flex-launcher/scripts/recent-apps.py"
+        additions = [
+            ("Quick Settings", quick_action),
+            ("Recent Apps", recent_action),
+            ("Show desktop", ":desktop"),
+        ]
+        for label, command in additions:
+            if not any(command in line for line in system_lines):
+                system_lines.append(
+                    f"Entry{len(system_lines)+1}={label};/usr/share/flex-launcher/assets/icons/settings.svg;{command}\n"
+                )
+        normalized = []
+        number = 1
+        for line in system_lines:
+            if re.match(r"^\s*Entry\d+\s*=", line):
+                normalized.append(f"Entry{number}={line.split('=',1)[1].strip()}\n")
+                number += 1
+            else:
+                normalized.append(line)
+        lines[ss+1:se] = normalized
 
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)

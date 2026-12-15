@@ -89,8 +89,8 @@
 #@SETTING_GAMEPAD_MAPPINGS_FILE@=
 @SETTING_GAMEPAD_LSTICK_XM@=:left
 @SETTING_GAMEPAD_LSTICK_XP@=:right
-#@SETTING_GAMEPAD_LSTICK_YM@=
-#@SETTING_GAMEPAD_LSTICK_YP@=
+@SETTING_GAMEPAD_LSTICK_YM@=:up
+@SETTING_GAMEPAD_LSTICK_YP@=:down
 #@SETTING_GAMEPAD_RSTICK_XM@=
 #@SETTING_GAMEPAD_RSTICK_XP@=
 #@SETTING_GAMEPAD_RSTICK_YM@=
@@ -108,8 +108,8 @@
 #@SETTING_GAMEPAD_BUTTON_RIGHT_STICK@=
 #@SETTING_GAMEPAD_BUTTON_LEFT_SHOULDER@=
 #@SETTING_GAMEPAD_BUTTON_RIGHT_SHOULDER@=
-#@SETTING_GAMEPAD_BUTTON_DPAD_UP@=
-#@SETTING_GAMEPAD_BUTTON_DPAD_DOWN@=
+@SETTING_GAMEPAD_BUTTON_DPAD_UP@=:up
+@SETTING_GAMEPAD_BUTTON_DPAD_DOWN@=:down
 @SETTING_GAMEPAD_BUTTON_DPAD_LEFT@=:left
 @SETTING_GAMEPAD_BUTTON_DPAD_RIGHT@=:right
 
@@ -118,21 +118,30 @@
 Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
 Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.kinopoisk.ru"
 Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
-Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
-Entry5=Telegram;@ICONS_PREFIX@telegram.svg;chromium --kiosk --app="https://web.telegram.org"
-Entry6=System;@ICONS_PREFIX@system.svg;:submenu System
+Entry4=Telegram;@ICONS_PREFIX@telegram.svg;chromium --kiosk --app="https://web.telegram.org"
+Entry5=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
+Entry6=AirPlay;@ICONS_PREFIX@airplay.svg;:fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle
+Entry7=System;@ICONS_PREFIX@system.svg;:submenu System
 
 [System]
 Entry1=Settings;@ICONS_PREFIX@settings.svg;:submenu Settings
-Entry2=Shutdown;@ICONS_PREFIX@power.svg;:shutdown
-Entry3=Restart;@ICONS_PREFIX@restart.svg;:restart
-Entry4=Sleep;@ICONS_PREFIX@sleep.svg;:sleep
-Entry5=Back;@ICONS_PREFIX@back.svg;:back
-Entry6=Show desktop;@ICONS_PREFIX@desktop.svg;:desktop
+Entry2=Quick Settings;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick
+Entry3=Recent Apps;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/recent-apps.py
+Entry4=Shutdown;@ICONS_PREFIX@power.svg;:shutdown
+Entry5=Restart;@ICONS_PREFIX@restart.svg;:restart
+Entry6=Sleep;@ICONS_PREFIX@sleep.svg;:sleep
+Entry7=Back;@ICONS_PREFIX@back.svg;:back
+Entry8=Show desktop;@ICONS_PREFIX@desktop.svg;:desktop
 
 [Settings]
-Entry1=Wallpaper;@ICONS_PREFIX@wallpaper.svg;:wallpaper
-Entry2=Add Website;@ICONS_PREFIX@add-website.svg;:fork /usr/share/flex-launcher/scripts/add-website.sh
-Entry3=Manage Websites;@ICONS_PREFIX@manage-websites.svg;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
-Entry4=Weather location;@ICONS_PREFIX@settings.svg;:fork /usr/share/flex-launcher/scripts/set-weather-location.sh
-Entry5=Back;@ICONS_PREFIX@back.svg;:back
+Entry1=Network & Wi-Fi;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py network
+Entry2=Bluetooth;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py bluetooth
+Entry3=Audio;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py audio
+Entry4=Display;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/system-settings.py display
+Entry5=Check updates;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/update-manager.py check
+Entry6=Download updates;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/update-manager.py download
+Entry7=Wallpaper;@ICONS_PREFIX@wallpaper.svg;:wallpaper
+Entry8=Add Website;@ICONS_PREFIX@add-website.svg;:fork /usr/share/flex-launcher/scripts/add-website.sh
+Entry9=Manage Websites;@ICONS_PREFIX@manage-websites.svg;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
+Entry10=Weather location;@ICONS_PREFIX@settings.svg;:fork /usr/share/flex-launcher/scripts/set-weather-location.sh
+Entry11=Back;@ICONS_PREFIX@back.svg;:back
