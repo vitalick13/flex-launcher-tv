@@ -63,7 +63,7 @@ jobs:
           Entry3=Spotify;spotify.svg;run-spotify
           Entry4=ChatGPT;chatgpt.svg;run-chatgpt
           Entry5=Telegram;telegram.svg;run-telegram
-          Entry6=AirPlay;airplay.svg;airplay-control.py toggle
+          Entry6=AirPlay;airplay.svg;:fork python3 airplay-control.py toggle
           Entry7=System;system.svg;:submenu System
           [System]
           Entry1=Settings;settings.svg;:submenu Settings
