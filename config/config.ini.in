@@ -115,14 +115,17 @@ Hotkey1=#1B;:quit
 @SETTING_GAMEPAD_BUTTON_DPAD_LEFT@=:left
 @SETTING_GAMEPAD_BUTTON_DPAD_RIGHT@=:right
 
-# Menu configurations
+# Main TV menu
 [@DEFAULT_MENU@]
-Entry1=Kodi;@ICONS_PREFIX@kodi.png;@CMD_KODI@
-Entry2=Plex;@ICONS_PREFIX@plex.png;@CMD_PLEX@
-Entry3=@TITLE_GAMES@;@ICONS_PREFIX@@ICON_GAMES@;@CMD_GAMES@
-Entry4=System;@ICONS_PREFIX@system.png;:submenu System
+Entry1=YouTube;@ICONS_PREFIX@system.png;falkon --new-window "https://www.youtube.com"
+Entry2=Kinopoisk;@ICONS_PREFIX@system.png;falkon --new-window "https://hd.kinopoisk.ru"
+Entry3=Spotify;@ICONS_PREFIX@system.png;falkon --new-window "https://open.spotify.com"
+Entry4=ChatGPT;@ICONS_PREFIX@system.png;falkon --new-window "https://chatgpt.com"
+Entry5=Telegram;@ICONS_PREFIX@system.png;falkon --new-window "https://web.telegram.org"
+Entry6=System;@ICONS_PREFIX@system.png;:submenu System
 
 [System]
 Entry1=Shutdown;@ICONS_PREFIX@system.png;:shutdown
 Entry2=Restart;@ICONS_PREFIX@restart.png;:restart
 Entry3=Sleep;@ICONS_PREFIX@sleep.png;:sleep
+Entry4=Back;@ICONS_PREFIX@system.png;:back
