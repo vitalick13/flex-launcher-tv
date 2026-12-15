@@ -3,6 +3,10 @@ set -eu
 # Avoid stale per-session Fontconfig overrides breaking SDL_ttf.
 unset FONTCONFIG_FILE FONTCONFIG_PATH || true
 USER_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/flex-launcher/config.ini"
+REMOTE_STARTER="/usr/share/flex-launcher/scripts/start-remote-control.sh"
+if [ -x "$REMOTE_STARTER" ]; then
+    "$REMOTE_STARTER" >/dev/null 2>&1 || true
+fi
 if [ -f "$USER_CONFIG" ]; then
     # Migrate existing configs: keep management actions inside System.
     python3 - "$USER_CONFIG" <<'PY'
