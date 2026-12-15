@@ -118,7 +118,7 @@ jobs:
             --exclude=.git -C uxplay-src .
       - name: Validate Python and shell helpers
         run: |
-          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/system-settings.py scripts/update-manager.py scripts/manage-websites.sh
+          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/system-settings.py scripts/update-manager.py
           bash -n scripts/add-website.sh scripts/start-flex-launcher.sh
           python3 tests/test_website_icons.py
       - name: Download and stage 600 offline brand SVG icons
