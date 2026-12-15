@@ -30,6 +30,8 @@ int init_svg()
         log_fatal("Could not initialize SVG rasterizer.");
         return 1;
     }
+    if (info->font != NULL)
+        TTF_SetFontStyle(info->font, TTF_STYLE_BOLD);
     return 0;
 }
 
