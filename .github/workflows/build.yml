@@ -20,7 +20,7 @@ defaults:
   run:
     shell: bash
 env:
-  VCPKG_COMMITTISH: 10b7a178346f3f0abef60cecd5130e295afd8da4
+  VCPKG_COMMITTISH: 956e6ac79caacdd1cab1ed45ddd7669b5bf63412
 
 permissions:
   actions: none
@@ -138,7 +138,7 @@ jobs:
         run: |
           REPO=${{github.repository}}
           echo "REPO_TITLE=${REPO#*/}" >> ${GITHUB_ENV}
-          sudo apt update && sudo apt-get install -y qemu-system-aarch64 qemu-user-static binfmt-support wget tar
+          sudo apt update && sudo apt-get install -y qemu-system-arm qemu-user-binfmt binfmt-support wget tar
           mkdir root
 
       - name: Cache Image
