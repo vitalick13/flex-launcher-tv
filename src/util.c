@@ -188,6 +188,13 @@ int config_handler(void *user, const char *section, const char *name, const char
         }
     }
 
+    else if (MATCH(section, "Appearance")) {
+        if (MATCH(name, "AutoWallpaperTheme"))
+            convert_bool(value, &config.auto_wallpaper_theme);
+        else if (MATCH(name, "AccentText"))
+            convert_bool(value, &config.accent_text_enabled);
+    }
+
     else if (MATCH(section, "Background")) {
         if (MATCH(name, SETTING_BACKGROUND_MODE))
             parse_mode_setting(MODE_SETTING_BACKGROUND, value, (int*) &config.background_mode);
