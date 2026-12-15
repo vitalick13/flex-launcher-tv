@@ -1322,8 +1322,8 @@ static void render_buttons(Menu *menu)
         menu_title_info.oversize_mode = OVERSIZE_TRUNCATE;
 
     for (entry = menu->first_entry; entry != NULL; entry = entry->next) {
-        entry->icon = load_texture_from_file(entry->icon_path);
-        entry->icon_selected = (entry->icon_selected_path != NULL) ? load_texture_from_file(entry->icon_selected_path) : NULL;
+        entry->icon = load_icon_texture_from_file(entry->icon_path);
+        entry->icon_selected = (entry->icon_selected_path != NULL) ? load_icon_texture_from_file(entry->icon_selected_path) : NULL;
         if (config.titles_enabled) {
             entry->title_texture = render_text_texture(entry->title, &menu_title_info, &entry->text_rect, &h);
             if (menu_title_info.oversize_mode == OVERSIZE_SHRINK && h != geo.font_height)
