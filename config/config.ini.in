@@ -131,6 +131,7 @@ Entry2=Shutdown;@ICONS_PREFIX@system.png;:shutdown
 Entry3=Restart;@ICONS_PREFIX@restart.png;:restart
 Entry4=Sleep;@ICONS_PREFIX@sleep.png;:sleep
 Entry5=Back;@ICONS_PREFIX@system.png;:back
+Entry6=Show desktop;@ICONS_PREFIX@system.png;:desktop
 
 [Settings]
 Entry1=Wallpaper;@ICONS_PREFIX@system.png;:wallpaper
