@@ -6,6 +6,7 @@ v2.2.15 (2026-12-15)
 - Add automatic Simple Icons brand logos for popular websites and preserve custom icons while editing
 - Prevent duplicate website cards and add one-action cleanup for duplicate URLs
 - Keep Add Website and Manage Websites only inside the System menu
+- Add subtle staggered fade/scale transitions when opening launcher menus
 
 v2.2.14 (2026-12-15)
 - Add a Material 3 dark home-screen treatment with rounded app surfaces and Inter typography
