@@ -136,17 +136,13 @@ def main():
             f'Entry{item["id"]}={name.strip()};{ICON};chromium --kiosk --app="{url}"\n'
         )
     else:
-        confirm = dialog(["--question", "--title=Удалить сайт",
-                          f'--text=Удалить только эту карточку?\n\n{item["title"]}\n{item["url"]}'])
-        # zenity --question returns no stdout on both yes/no; use its exit code directly.
-        if confirm is None:
-            result = subprocess.run(
-                ["zenity", "--question", "--title=Подтверждение",
-                 "--text=Удалить выбранную карточку сайта?"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-            )
-            if result.returncode != 0:
-                return
+        result = subprocess.run(
+            ["zenity", "--question", "--title=Удалить сайт",
+             f'--text=Удалить только эту карточку?\\n\\n{item["title"]}\\n{item["url"]}'],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        if result.returncode != 0:
+            return
         # Re-read by stable Entry ID and remove exactly one line.
         lines = [line for line in lines if not re.match(
             rf"^\s*Entry{re.escape(selected)}\s*=", line)]
