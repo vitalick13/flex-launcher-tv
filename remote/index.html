@@ -108,7 +108,7 @@ $("sendText").onclick=async()=>{try{await api("text",{text:$("textInput").value}
 $("cancelText").onclick=()=>$("composer").style.display="none";
 let pointers=new Map(),prevCentroid=null,moved=false,pending={x:0,y:0},raf=0,lastMoveAt=0,scrollCarry=0,dragging=false,dragTimer=null,twoFingerTapCandidate=false,gestureHadTwo=false,swipeSent=false;
 function centroid(){const a=[...pointers.values()];return{x:a.reduce((s,p)=>s+p.x,0)/a.length,y:a.reduce((s,p)=>s+p.y,0)/a.length}}
-function flushMove(timestamp=0){if(timestamp-lastMoveAt<32){raf=requestAnimationFrame(flushMove);return}raf=0;lastMoveAt=timestamp;const x=Math.round(pending.x),y=Math.round(pending.y);pending={x:0,y:0};if(x||y)api("move",{dx:x,dy:y}).catch(e=>toast(e.message))}
+function flushMove(timestamp=0,force=false){if(!force&&timestamp-lastMoveAt<32){raf=requestAnimationFrame(flushMove);return}raf=0;lastMoveAt=timestamp;const x=Math.round(pending.x),y=Math.round(pending.y);pending={x:0,y:0};if(x||y)api("move",{dx:x,dy:y}).catch(e=>toast(e.message))}
 const pad=$("pad");
 pad.addEventListener("pointerdown",e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});moved=false;if(pointers.size===1)swipeSent=false;
  if(pointers.size===1){const id=e.pointerId;dragTimer=setTimeout(()=>{if(pointers.has(id)&&pointers.size===1&&!moved){dragging=true;api("mousedown").catch(err=>toast(err.message))}},650)}
@@ -120,7 +120,7 @@ pad.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;e.pr
 });
 function endPointer(e){const p=pointers.get(e.pointerId);if(!p)return;const wasSingle=pointers.size===1,dx=e.clientX-p.startX,dy=e.clientY-p.startY,travel=Math.hypot(dx,dy),wasTap=wasSingle&&!gestureHadTwo&&!moved&&!dragging&&travel<12;
  if(wasSingle&&dragTimer){clearTimeout(dragTimer);dragTimer=null}pointers.delete(e.pointerId);prevCentroid=null;
- if(wasSingle&&dragging){if(raf)flushMove();api("mouseup").catch(err=>toast(err.message));dragging=false}
+ if(wasSingle&&dragging){if(raf){cancelAnimationFrame(raf);flushMove(lastMoveAt+32,true)}api("mouseup").catch(err=>toast(err.message));dragging=false}
  else if(wasSingle&&launcherActive&&!swipeSent&&travel>=30){const direction=Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up");swipeSent=true;api("navigate",{value:direction}).catch(err=>toast(err.message))}
  else if(wasTap){if(launcherActive)api("key",{key:"enter"}).catch(err=>toast(err.message));else api("click",{button:"left"}).catch(err=>toast(err.message))}
  if(pointers.size===0){if(twoFingerTapCandidate)api("click",{button:"right"}).catch(err=>toast(err.message));twoFingerTapCandidate=false;gestureHadTwo=false;scrollCarry=0;moved=false;dragging=false}
