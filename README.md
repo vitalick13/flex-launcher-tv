@@ -49,7 +49,7 @@ Executables are available for Windows 64 bit, Linux x86-64, and Raspberry Pi. Yo
 Download the win64 .zip file from the [latest release](https://github.com/complexlogic/flex-launcher/releases/latest) and extract the contents to a directory of your choice.
 
 ### Linux
-Binary packages are available for APT and pacman based distributions. For the Debian TV fork, use the [TV release](https://github.com/vitalick13/flex-launcher-tv/releases/tag/tv-v2.2.1).
+Binary packages are available for APT and pacman based distributions. For the Debian TV fork, use the [TV release](https://github.com/vitalick13/flex-launcher-tv/releases/tag/tv-v2.2.2).
 
 #### Copying Assets to Home Directory
 The Linux packages install a default config file and assets to `/usr/share/flex-launcher`. It is strongly recommended to not edit this config file directly, as it will be overwritten if you upgrade. Existing user config files take precedence.
