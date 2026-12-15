@@ -5,10 +5,10 @@ import re
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlsplit
 
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
                       "flex-launcher", "config.ini")
-ICON = "/usr/share/flex-launcher/assets/icons/website.svg"
 BUILTIN_NAMES = {"youtube", "kinopoisk", "spotify", "chatgpt", "telegram", "system"}
 URL_RE = re.compile(r"https?://[^\s\"'<>]+", re.I)
 
@@ -53,8 +53,14 @@ def read_entries():
         if not url_match or title.casefold() in BUILTIN_NAMES:
             continue
         url = url_match.group(0).rstrip("),;")
-        entries.append({"id": ident, "title": title, "url": url, "command": command, "line": index})
+        entries.append({"id": ident, "title": title, "icon": icon, "url": url, "command": command, "line": index})
     return lines, (start, end), entries
+
+
+def url_key(value):
+    parsed = urlsplit(value.rstrip("),;"))
+    return ((parsed.hostname or "").lower().removeprefix("www."),
+            (parsed.path or "/").rstrip("/") or "/", parsed.query)
 
 
 def atomic_write(lines):
@@ -91,9 +97,10 @@ def main():
 
     action = dialog(["--list", "--title=Manage websites",
                      "--text=Выбери действие для карточки сайта",
-                     "--column=Действие", "Редактировать", "Удалить",
-                     "--width=520", "--height=260"])
-    if action not in ("Редактировать", "Удалить"):
+                     "--column=Действие", "Редактировать", "Удалить одну карточку",
+                     "Удалить все дубликаты сайта",
+                     "--width=560", "--height=300"])
+    if action not in ("Редактировать", "Удалить одну карточку", "Удалить все дубликаты сайта"):
         return
 
     lines, (start, end), entries = read_entries()
@@ -134,23 +141,33 @@ def main():
             return
         updated_command = URL_RE.sub(url, item["command"], count=1)
         lines[item["line"]] = (
-            f'Entry{item["id"]}={name.strip()};{ICON};{updated_command}\n'
+            f'Entry{item["id"]}={name.strip()};{item["icon"]};{updated_command}\n'
         )
     else:
+        bulk = action == "Удалить все дубликаты сайта"
+        scope = "все карточки с этим адресом" if bulk else "только выбранную карточку"
         result = subprocess.run(
             ["zenity", "--question", "--title=Удалить сайт",
-             f'--text=Удалить только эту карточку?\n\n{item["title"]}\n{item["url"]}'],
+             f'--text=Удалить {scope}?\n\n{item["title"]}\n{item["url"]}'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
         if result.returncode != 0:
             return
-        # Remove the selected Entry ID only inside [Main]; other menus
-        # also have Entry1, Entry2, etc. and must remain untouched.
+        # Remove only from [Main]; IDs are local to each menu section.
         main_start, main_end = section_bounds(lines, "Main")
-        lines = (lines[:main_start + 1] +
-                 [line for line in lines[main_start + 1:main_end]
-                  if not re.match(rf"^\s*Entry{re.escape(selected)}\s*=", line)] +
-                 lines[main_end:])
+        if bulk:
+            target = url_key(item["url"])
+            kept = []
+            for line in lines[main_start + 1:main_end]:
+                match = re.match(r"^\s*Entry\d+\s*=\s*[^;]*;[^;]*;(.*)$", line)
+                found = URL_RE.search(match.group(1)) if match else None
+                if found and url_key(found.group(0)) == target:
+                    continue
+                kept.append(line)
+        else:
+            kept = [line for line in lines[main_start + 1:main_end]
+                    if not re.match(rf"^\s*Entry{re.escape(selected)}\s*=", line)]
+        lines = lines[:main_start + 1] + kept + lines[main_end:]
         bounds = section_bounds(lines, "Main")
         if bounds is None:
             raise RuntimeError("Раздел [Main] исчез из конфигурации.")
