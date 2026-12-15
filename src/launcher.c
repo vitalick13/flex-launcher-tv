@@ -978,7 +978,8 @@ static void move_left()
         (current_menu != NULL && strcmp(current_menu->name, "Settings") == 0)) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
-        if (index % 4 == 0)
+        if (index % 4 == 0 &&
+            !(current_menu->page > 0 && current_menu->highlight_position == 0))
             return;
     }
 
@@ -1028,7 +1029,9 @@ static void move_right()
         (current_menu != NULL && strcmp(current_menu->name, "Settings") == 0)) {
         unsigned int index = current_menu->page * config.max_buttons +
                              current_menu->highlight_position;
-        if (index % 4 == 3 || index + 1 >= current_menu->num_entries)
+        if ((index % 4 == 3 &&
+             current_menu->highlight_position != (unsigned int)(geo.num_buttons - 1)) ||
+            index + 1 >= current_menu->num_entries)
             return;
     }
 
