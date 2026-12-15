@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check GitHub releases and install only packages matching the release SHA256SUMS."""
+import fcntl
 import hashlib
 import json
 import os
@@ -149,11 +150,30 @@ def install_and_restart(package_path):
         raise RuntimeError("Не найден pkexec. Установи пакет pkexec и повтори попытку.")
     info("Пакет проверен. Сейчас появится системный запрос пароля для установки. "
          "После установки Flex Launcher перезапустится автоматически.")
-    result = subprocess.run([pkexec, "/usr/bin/apt-get", "install", "-y",
-                             str(package_path)], check=False)
+    try:
+        result = subprocess.run(
+            [pkexec, "/usr/bin/apt-get", "install", "-y", str(package_path)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+            timeout=900,
+            start_new_session=True,
+            close_fds=True,
+        )
+    except subprocess.TimeoutExpired as exc:
+        output = exc.stdout or ""
+        if isinstance(output, bytes):
+            output = output.decode("utf-8", errors="replace")
+        detail = output[-1800:].strip()
+        raise RuntimeError("Истекло время ожидания системной установки."
+                           + ("\\n\\n" + detail if detail else "")) from exc
     if result.returncode != 0:
-        raise RuntimeError("Установка отменена или завершилась ошибкой. "
-                           "Текущая версия не была заменена.")
+        detail = (result.stdout or "")[-1800:].strip()
+        raise RuntimeError("Установка отменена или завершилась ошибкой."
+                           " Текущая версия не была заменена."
+                           + ("\\n\\n" + detail if detail else ""))
     pgrep = shutil.which("pgrep")
     pids = []
     if pgrep:
@@ -236,7 +256,17 @@ def main():
     if command == "check":
         return check()
     if command == "download":
-        return install()
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        lock_path = CACHE_DIR / "install.lock"
+        with lock_path.open("w", encoding="ascii") as lock_file:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                info("Обновление уже выполняется. Дождись его завершения.", True)
+                return 1
+            lock_file.write(str(os.getpid()))
+            lock_file.flush()
+            return install()
     print("Usage: update-manager.py [check|download]", file=sys.stderr)
     return 2
 

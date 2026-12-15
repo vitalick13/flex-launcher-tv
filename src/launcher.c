@@ -1048,8 +1048,17 @@ static int load_menu(Menu *menu, bool set_back_menu, bool reset_position)
         current_menu->highlight_position = 0;
         current_menu->page = 0;
     }
-    else
+    else {
         current_entry = current_menu->last_selected_entry;
+        /* ResetOnBack=false must still be safe on a menu that has never
+           recorded a selection (notably the first return from Apps). */
+        if (current_entry == NULL) {
+            current_entry = current_menu->first_entry;
+            current_menu->root_entry = current_entry;
+            current_menu->highlight_position = 0;
+            current_menu->page = 0;
+        }
+    }
 
     buttons = current_menu->num_entries - (current_menu->page)*menu_page_capacity(current_menu);
     if (buttons > menu_page_capacity(current_menu))
@@ -1114,15 +1123,26 @@ static void calculate_button_geometry(Entry *entry, int buttons)
     if (is_shelf_menu()) {
         const bool dashboard = is_dashboard_menu();
         const int columns = dashboard ? 5 : 4;
-        const int side_margin = geo.screen_width * 6 / 100;
-        const int gap = dashboard ? 36 : 28;
-        const int tile_height = dashboard ? MIN(148, geo.screen_height / 6) : MIN(142, geo.screen_height / 5);
+        const int side_margin = geo.screen_width * 5 / 100;
+        const int gap = dashboard ? 30 : 24;
+        /* At 1280x720 this yields ~278px-wide catalogue tiles in a 4x3 grid. */
+        const int tile_height = dashboard ? MIN(132, geo.screen_height / 6)
+                                          : MIN(126, geo.screen_height / 5);
         const int max_tile_width = (geo.screen_width - 2 * side_margin - (columns - 1) * gap) / columns;
-        const int tile_width = dashboard ? MIN(220, max_tile_width) : MIN(tile_height * 175 / 100, max_tile_width);
-        const int row_pitch = tile_height + geo.font_height + config.title_padding + (dashboard ? 22 : 34);
+        const int tile_width = dashboard ? MIN(210, max_tile_width) : max_tile_width;
+        const int label_height = config.titles_enabled ? geo.font_height : 0;
+        const int row_pitch = tile_height + label_height + config.title_padding + 24;
         geo.x_margin = (geo.screen_width - (columns * tile_width + (columns - 1) * gap)) / 2;
         geo.x_advance = tile_width + gap;
-        geo.y_margin = dashboard ? geo.screen_height * 69 / 100 : geo.screen_height * 17 / 100;
+        if (dashboard) {
+            /* Lower the favourites shelf to balance the large status header. */
+            geo.y_margin = geo.screen_height * 58 / 100;
+        } else {
+            const int content_height = row_pitch * 2 + tile_height + label_height +
+                                       config.title_padding + 16;
+            const int centered_y = (geo.screen_height - content_height) / 2;
+            geo.y_margin = centered_y > 48 ? centered_y : 48;
+        }
         if (config.highlight) {
             highlight->rect.w = tile_width + 2 * config.highlight_hpadding;
             highlight->rect.h = tile_height + 2 * config.highlight_vpadding;
@@ -1165,12 +1185,21 @@ static void render_buttons(Menu *menu)
 {
     Entry *entry;
     int h;
+    TextInfo menu_title_info = title_info;
+    bool tv_shelf = menu == default_menu ||
+        (menu->name != NULL &&
+         (strcmp(menu->name, "Apps") == 0 || strcmp(menu->name, "Settings") == 0 ||
+          strcmp(menu->name, "System") == 0));
+    /* Long labels must not silently become smaller than their neighbours. */
+    if (tv_shelf)
+        menu_title_info.oversize_mode = OVERSIZE_TRUNCATE;
+
     for (entry = menu->first_entry; entry != NULL; entry = entry->next) {
         entry->icon = load_texture_from_file(entry->icon_path);
         entry->icon_selected = (entry->icon_selected_path != NULL) ? load_texture_from_file(entry->icon_selected_path) : NULL;
         if (config.titles_enabled) {
-            entry->title_texture = render_text_texture(entry->title, &title_info, &entry->text_rect, &h);
-            if (config.title_oversize_mode == OVERSIZE_SHRINK && h != geo.font_height)
+            entry->title_texture = render_text_texture(entry->title, &menu_title_info, &entry->text_rect, &h);
+            if (menu_title_info.oversize_mode == OVERSIZE_SHRINK && h != geo.font_height)
                 entry->title_offset = (geo.font_height - h) / 2;
         }
     }
@@ -1180,18 +1209,20 @@ static void render_buttons(Menu *menu)
 // A function to move the selection left when clicked by user
 static void move_left()
 {
-    /* The Apps catalogue is a separate screen: left always returns home. */
-    if (is_apps_menu() && current_menu->page == 0 &&
-        current_menu->highlight_position == 0) {
-        load_back_menu(current_menu);
-        return;
+    /* On Apps, the left edge of every row is a direct route back home. */
+    if (is_apps_menu()) {
+        const unsigned int index = current_menu->page * menu_page_capacity(current_menu) +
+                                   current_menu->highlight_position;
+        if (index % 4 == 0) {
+            load_back_menu(current_menu);
+            return;
+        }
     }
     if (is_shelf_menu()) {
         unsigned int index = current_menu->page * menu_page_capacity(current_menu) +
                              current_menu->highlight_position;
         const unsigned int columns = is_dashboard_menu() ? 5 : 4;
-        if (index % columns == 0 &&
-            !(current_menu->page > 0 && current_menu->highlight_position == 0))
+        if (index % columns == 0)
             return;
     }
 
@@ -1240,6 +1271,9 @@ static void move_left()
 static void move_right()
 {
     if (is_dashboard_menu() && current_menu->highlight_position == 4) {
+        /* Preserve the Dashboard focus before opening Apps so Back can
+           restore it even when this is the first menu opened after launch. */
+        current_menu->last_selected_entry = current_entry;
         load_menu_by_name("Apps", true, true);
         return;
     }
@@ -1351,7 +1385,15 @@ static void load_submenu(const char *submenu)
 // A function to load the previous menu
 static void load_back_menu(Menu *menu)
 {
-    load_menu(menu->back, false, config.reset_on_back);
+    if (menu == NULL)
+        return;
+
+    /* Some configurations can start directly in Apps without a parent menu. */
+    Menu *destination = menu->back;
+    if (destination == NULL && menu != default_menu)
+        destination = default_menu;
+    if (destination != NULL)
+        load_menu(destination, false, config.reset_on_back);
 }
 
 // A function to update the screen with all visible textures
@@ -1382,19 +1424,53 @@ static void draw_screen()
         if (config.scroll_indicators && current_menu->page > 0)
             SDL_RenderCopyEx(renderer, scroll->texture, NULL, &scroll->rect_left, 0, NULL, SDL_FLIP_HORIZONTAL);
 
-        /* Dashboard-only status layer. The catalogue is intentionally clean:
-           no weather, clock, date or remote PIN over app tiles. */
+        /* Dashboard status header: one deliberate information surface above
+           the favourites shelf, with clock, date, weather and remote PIN aligned. */
         if (is_dashboard_menu()) {
-#ifdef __unix__
-            if (weather_texture != NULL)
-                SDL_RenderCopy(renderer, weather_texture, NULL, &weather_rect);
-            if (remote_pin_texture != NULL)
-                SDL_RenderCopy(renderer, remote_pin_texture, NULL, &remote_pin_rect);
-#endif
-            if (config.clock_enabled) {
-                SDL_RenderCopy(renderer, clk->time_texture, NULL, &clk->time_rect);
+            SDL_Rect header = {
+                geo.screen_width * 5 / 100,
+                geo.screen_height * 5 / 100,
+                geo.screen_width * 90 / 100,
+                geo.screen_height * 34 / 100
+            };
+            draw_material_card(header);
+
+            if (config.clock_enabled && clk != NULL) {
+                SDL_Rect time_rect = clk->time_rect;
+                SDL_Rect date_rect = clk->date_rect;
+                /* Scale the clock typography to keep the date compact and crisp. */
+                time_rect.w = time_rect.w * 82 / 100;
+                time_rect.h = time_rect.h * 82 / 100;
+                time_rect.x = header.x + 30;
+                time_rect.y = header.y + 18;
+                date_rect.w = date_rect.w * 58 / 100;
+                date_rect.h = date_rect.h * 58 / 100;
+                date_rect.x = header.x + 34;
+                date_rect.y = time_rect.y + time_rect.h + 2;
+                SDL_RenderCopy(renderer, clk->time_texture, NULL, &time_rect);
                 if (config.clock_show_date)
-                    SDL_RenderCopy(renderer, clk->date_texture, NULL, &clk->date_rect);
+                    SDL_RenderCopy(renderer, clk->date_texture, NULL, &date_rect);
+            }
+#ifdef __unix__
+            /* Weather and PIN occupy a dedicated right-hand column, never
+               sharing the date's baseline or clipping into the clock. */
+            const int status_x = header.x + header.w * 58 / 100;
+            const int status_top = header.y + header.h / 2;
+            if (weather_texture != NULL) {
+                SDL_Rect status_rect = { status_x, status_top,
+                                         weather_rect.w, weather_rect.h };
+                SDL_RenderCopy(renderer, weather_texture, NULL, &status_rect);
+            }
+            if (remote_pin_texture != NULL) {
+                SDL_Rect pin_rect = { status_x, status_top + remote_pin_rect.h + 16,
+                                      remote_pin_rect.w, remote_pin_rect.h };
+                SDL_RenderCopy(renderer, remote_pin_texture, NULL, &pin_rect);
+            }
+#endif
+            if (brand_texture != NULL) {
+                SDL_Rect brand = { header.x + header.w - brand_rect.w - 30,
+                                   header.y + 24, brand_rect.w, brand_rect.h };
+                SDL_RenderCopy(renderer, brand_texture, NULL, &brand);
             }
         }
 
@@ -1403,26 +1479,36 @@ static void draw_screen()
         for (int i = 0; i < geo.num_buttons; i++) {
             int title_height = config.titles_enabled ? card_entry->text_rect.h : 0;
             SDL_Rect card = {
-                card_entry->icon_rect.x - 14,
-                card_entry->icon_rect.y - 14,
-                card_entry->icon_rect.w + 28,
-                card_entry->icon_rect.h + title_height + config.title_padding + 28
+                card_entry->icon_rect.x - 8,
+                card_entry->icon_rect.y - 8,
+                card_entry->icon_rect.w + 16,
+                card_entry->icon_rect.h + title_height + config.title_padding + 16
             };
             draw_material_card(card);
             card_entry = card_entry->next;
         }
 
-        // Keep branding on the Dashboard; Apps gets a clean canvas.
-        if (is_dashboard_menu() && brand_texture != NULL)
-            SDL_RenderCopy(renderer, brand_texture, NULL, &brand_rect);
-
-        // Draw highlight
-        if (config.highlight)
-            SDL_RenderCopy(renderer,
-                highlight->texture,
-                NULL,
-                &highlight->rect
-            );
+        // Shelf focus uses a restrained warm outline instead of the legacy blue glow.
+        if (config.highlight) {
+            if (is_shelf_menu()) {
+                SDL_Rect focus = {
+                    current_entry->icon_rect.x - 8,
+                    current_entry->icon_rect.y - 8,
+                    current_entry->icon_rect.w + 16,
+                    current_entry->icon_rect.h +
+                        (config.titles_enabled ? current_entry->text_rect.h : 0) +
+                        config.title_padding + 16
+                };
+                SDL_SetRenderDrawColor(renderer, 224, 211, 255, 235);
+                for (int inset = 0; inset < 2; inset++) {
+                    SDL_Rect outline = { focus.x + inset, focus.y + inset,
+                                         focus.w - inset * 2, focus.h - inset * 2 };
+                    SDL_RenderDrawRect(renderer, &outline);
+                }
+            } else {
+                SDL_RenderCopy(renderer, highlight->texture, NULL, &highlight->rect);
+            }
+        }
 
         // Draw buttons
         Entry *entry = current_menu->root_entry;
@@ -1444,7 +1530,7 @@ static void draw_screen()
             }
             SDL_Rect animated_icon;
             if (is_shelf_menu()) {
-                int logo_size = MIN(entry->icon_rect.h - 18, 88);
+                int logo_size = MIN(entry->icon_rect.h - 18, 76);
                 animated_icon.w = (int)(logo_size * scale);
                 animated_icon.h = (int)(logo_size * scale);
                 animated_icon.x = entry->icon_rect.x +

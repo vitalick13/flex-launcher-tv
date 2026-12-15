@@ -22,15 +22,14 @@ def run(args, **kwargs):
 def get_pin(path):
     path = Path(path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if path.exists():
-        pin = path.read_text(encoding="utf-8").strip()
-        if re.fullmatch(r"\d{6}", pin):
-            os.chmod(path, 0o600)
-            return pin
+    # A fresh six-digit PIN is issued whenever the remote-control service
+    # starts. The file remains the single source of truth for the launcher UI
+    # and the remote API during this session.
     pin = f"{secrets.randbelow(1000000):06d}"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(pin + "\n")
+    os.chmod(path, 0o600)
     return pin
 
 
