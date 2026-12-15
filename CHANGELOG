@@ -1,3 +1,11 @@
+## v2.2.16
+- Fixed website selection in Manage Websites across Zenity output formats; edit, delete-one and delete-duplicates now resolve the selected Entry ID consistently.
+- Initialize the per-user configuration on first launch so website cards appear immediately without restarting the launcher.
+- Move Wallpaper, Add Website and Manage Websites into Settings; add a configurable Weather location action.
+- Weather now uses the selected city or automatically resolves the city from IP geolocation instead of displaying raw coordinates.
+- Apply bold styling to all launcher text and add a subtle spring animation to the selected tile, with a stronger loading pulse while an app starts.
+- Remote drag now starts only after a stationary 720 ms hold; any pointer movement cancels the hold timer.
+
 v2.2.15 (2026-12-15)
 - Replace unreliable application tabs with a close-only top overlay and restore the pointer while it is visible
 - Add an explicit shutdown confirmation dialog
