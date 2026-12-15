@@ -13,6 +13,10 @@ required = (
     'launcherActive=!!state.launcher_active||/flex launcher/i.test(state.active_window||"");',
     'launcherActive=!!s.launcher_active||/flex launcher/i.test(s.active_window||"")',
     'api("navigate",{value:direction})',
+    "timestamp-lastMoveAt<32",
+    "if(!pin||document.hidden)return",
+    "},1500);",
+    "cancelAnimationFrame(raf);flushMove(lastMoveAt+32,true)",
 )
 for token in required:
     if token not in html:
