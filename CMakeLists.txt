@@ -60,6 +60,7 @@ if (UNIX)
         "${PROJECT_SOURCE_DIR}/scripts/recent-apps.py"
         "${PROJECT_SOURCE_DIR}/scripts/airplay-control.py"
         "${PROJECT_SOURCE_DIR}/scripts/update-manager.py"
+    "${PROJECT_SOURCE_DIR}/scripts/website-icons.py"
         "${PROJECT_SOURCE_DIR}/remote/remote_server.py"
       RESULT_VARIABLE PYTHON_SYNTAX_RESULT
       ERROR_VARIABLE PYTHON_SYNTAX_ERROR
