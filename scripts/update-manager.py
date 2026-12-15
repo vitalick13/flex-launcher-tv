@@ -40,7 +40,7 @@ def info(message, error=False):
             panel_data = subprocess.run(["xfconf-query", "-c", "xfce4-panel", "-lv"],
                                         text=True, capture_output=True, check=False)
             for line in panel_data.stdout.splitlines():
-                match = re.match(r"^(/panels/panel-\\d+/autohide-behavior)\\s+\\(int\\)\\s*=\\s*(\\d+)", line)
+                match = re.match(r"^(/panels/panel-\d+/autohide-behavior)\s+\(int\)\s*=\s*(\d+)", line)
                 if match:
                     path, value = match.groups()
                     saved.append((path, value))
