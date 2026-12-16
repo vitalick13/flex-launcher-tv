@@ -1233,7 +1233,7 @@ static unsigned int menu_page_capacity(const Menu *menu)
     if (menu == NULL)
         return config.max_buttons;
     if (menu == default_menu)
-        return 6;
+        return 5;
     if (menu->name != NULL &&
         (strcmp(menu->name, "Apps") == 0 ||
          strcmp(menu->name, "Settings") == 0 ||
@@ -1257,7 +1257,7 @@ static void calculate_button_geometry(Entry *entry, int buttons)
        use a four-column TV grid with generous gutters. */
     if (is_shelf_menu()) {
         const bool dashboard = is_dashboard_menu();
-        const int columns = dashboard ? 6 : 4;
+        const int columns = dashboard ? 5 : 4;
         const int side_margin = geo.screen_width * 5 / 100;
         const int gap = dashboard ? 30 : 24;
         /* At 1280x720 this yields ~278px-wide catalogue tiles in a 4x3 grid. */
@@ -1327,9 +1327,9 @@ static void render_buttons(Menu *menu)
         (menu->name != NULL &&
          (strcmp(menu->name, "Apps") == 0 || strcmp(menu->name, "Settings") == 0 ||
           strcmp(menu->name, "System") == 0));
-    /* Long labels must not silently become smaller than their neighbours. */
+    /* Keep tile geometry fixed; shrink only labels that exceed the tile width. */
     if (tv_shelf)
-        menu_title_info.oversize_mode = OVERSIZE_TRUNCATE;
+        menu_title_info.oversize_mode = OVERSIZE_SHRINK;
 
     for (entry = menu->first_entry; entry != NULL; entry = entry->next) {
         entry->icon = load_icon_texture_from_file(entry->icon_path);
@@ -1358,7 +1358,7 @@ static void move_left()
     if (is_shelf_menu()) {
         unsigned int index = current_menu->page * menu_page_capacity(current_menu) +
                              current_menu->highlight_position;
-        const unsigned int columns = is_dashboard_menu() ? 6 : 4;
+        const unsigned int columns = is_dashboard_menu() ? 5 : 4;
         if (index % columns == 0)
             return;
     }
@@ -1407,7 +1407,7 @@ static void move_left()
 // A function to move the selection right when clicked by the user
 static void move_right()
 {
-    if (is_dashboard_menu() && current_menu->highlight_position == 5) {
+    if (is_dashboard_menu() && current_menu->highlight_position == 4) {
         /* Preserve the Dashboard focus before opening Apps so Back can
            restore it even when this is the first menu opened after launch. */
         current_menu->last_selected_entry = current_entry;
