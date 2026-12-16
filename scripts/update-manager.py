@@ -82,7 +82,7 @@ def latest_release():
         if release.get("draft") or release.get("prerelease"):
             continue
         tag = str(release.get("tag_name", ""))
-        match = re.fullmatch(r"tv-v(3)\\.(\\d+)\\.(\\d+)", tag)
+        match = re.fullmatch(r"tv-v(3)\.(\d+)\.(\d+)", tag)
         if not match:
             continue
         version = tuple(map(int, match.groups()))
@@ -182,12 +182,12 @@ def install_and_restart(package_path):
             output = output.decode("utf-8", errors="replace")
         detail = output[-1800:].strip()
         raise RuntimeError("Истекло время ожидания системной установки."
-                           + ("\\n\\n" + detail if detail else "")) from exc
+                           + ("\n\n" + detail if detail else "")) from exc
     if result.returncode != 0:
         detail = (result.stdout or "")[-1800:].strip()
         raise RuntimeError("Установка отменена или завершилась ошибкой."
                            " Текущая версия не была заменена."
-                           + ("\\n\\n" + detail if detail else ""))
+                           + ("\n\n" + detail if detail else ""))
     pgrep = shutil.which("pgrep")
     pids = []
     if pgrep:
