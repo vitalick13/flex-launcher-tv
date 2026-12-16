@@ -1,3 +1,8 @@
+## v2.2.17
+- Repair Add Website flow and support adding installed Linux applications to the home menu.
+- Normalize website URLs by automatically adding https:// when no scheme is entered.
+- Open website cards in fullscreen browser mode and route the Applications menu entry through the current launcher startup wrapper.
+
 ## v2.2.16
 - Fixed website selection in Manage Websites across Zenity output formats; edit, delete-one and delete-duplicates now resolve the selected Entry ID consistently.
 - Initialize the per-user configuration on first launch so website cards appear immediately without restarting the launcher.
