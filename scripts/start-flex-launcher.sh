@@ -387,7 +387,6 @@ if main and system:
     dashboard_apps = all_app_entries[:4]
     dashboard = dashboard_apps + [
         "Entry5=Settings;/usr/share/flex-launcher/assets/icons/settings.svg;:submenu Settings",
-        "Entry6=Add App;/usr/share/flex-launcher/assets/icons/add-app.svg;:fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py",
     ]
     write_entries("Main", dashboard)
     write_entries("Apps", all_app_entries)
@@ -402,7 +401,9 @@ if main and system:
     settings_entries = [line for line in settings_entries
                         if not any(token in line for token in remove_commands)
                         and not re.match(r"^\s*Entry\d+\s*=\s*Back\s*;", line, re.I)
-                        and not re.search(r";\s*:back\s*$", line, re.I)]
+                        and not re.search(r";\s*:back\s*$", line, re.I)
+                        and "add-linux-app.py" not in line
+                        and "scripts/add-website.sh" not in line]
     settings_actions = [
         ("Quick Settings", "/usr/share/flex-launcher/assets/icons/settings.svg",
          ":fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick"),
@@ -412,8 +413,8 @@ if main and system:
         ("AirPlay", "/usr/share/flex-launcher/assets/icons/airplay.svg",
          ":fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle"),
         ("Power", "/usr/share/flex-launcher/assets/icons/power.svg", ":submenu System"),
-        ("Add Linux app", "/usr/share/flex-launcher/assets/icons/settings.svg",
-         ":fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py"),
+        ("Add Website & App", "/usr/share/flex-launcher/assets/icons/add-website.svg",
+         ":fork /usr/share/flex-launcher/scripts/add-website.sh"),
     ]
     for label, icon, command in settings_actions:
         if not any(command in line for line in settings_entries):
