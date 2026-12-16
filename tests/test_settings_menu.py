@@ -16,4 +16,7 @@ assert 'strcmp(menu->name, "Settings") == 0' in launcher
 assert "cursor != NULL && available < buttons" in launcher
 assert "card_entry != NULL" in launcher
 assert r"Entry\d+\s*=\s*Back" in migration
+assert "Entry6=Add App;@ICONS_PREFIX@add-app.svg;:fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py" in config
+assert '"Entry6=Add App;/usr/share/flex-launcher/assets/icons/add-app.svg;:fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py"' in migration
+assert (root / "assets/icons/add-app.svg").is_file()
 print("Settings shelf bounds tests passed")
