@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory() as temp:
     content = config.read_text(encoding="utf-8")
     assert "Browser;" in content
     assert "gio launch" in content
-    assert "[Apps]" in content\n    assert content.index("Browser;") > content.index("[Apps]")
+    assert "[Apps]" in content
+    assert content.index("Browser;") > content.index("[Apps]")
     assert module.add_entry(config, found[0]) is False
 print("Linux app picker tests passed")
