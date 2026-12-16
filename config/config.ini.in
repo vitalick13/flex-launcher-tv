@@ -118,13 +118,14 @@ MusicWidget=true
 @SETTING_GAMEPAD_BUTTON_DPAD_LEFT@=:left
 @SETTING_GAMEPAD_BUTTON_DPAD_RIGHT@=:right
 
-# Main Dashboard: four pinned starter apps plus direct Settings access.
+# Main Dashboard: four pinned starter apps, Settings, and a direct Add App action.
 [@DEFAULT_MENU@]
 Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
 Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.kinopoisk.ru"
 Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
 Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
 Entry5=Settings;@ICONS_PREFIX@settings.svg;:submenu Settings
+Entry6=Add App;@ICONS_PREFIX@add-app.svg;:fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py
 
 [Apps]
 Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
