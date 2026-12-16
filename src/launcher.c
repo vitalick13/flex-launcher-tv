@@ -1153,7 +1153,7 @@ static int load_menu(Menu *menu, bool set_back_menu, bool reset_position)
     log_debug("Loading menu '%s'", current_menu->name);
 
     // Return error if the menu doesn't contain entires
-    if (current_menu->num_entries == 0) {
+    if (current_menu->num_entries == 0 || current_menu->first_entry == NULL) {
         log_error("No valid entries found for Menu '%s'", current_menu->name);
         current_menu = previous_menu;
         return 1;
@@ -1185,13 +1185,17 @@ static int load_menu(Menu *menu, bool set_back_menu, bool reset_position)
         }
     }
 
-    buttons = current_menu->num_entries - (current_menu->page)*menu_page_capacity(current_menu);
-    if (buttons > menu_page_capacity(current_menu))
-        buttons = menu_page_capacity(current_menu);
-    
-    // Recalculate the screen geometry
+    const unsigned int capacity = menu_page_capacity(current_menu);
+    const unsigned int page_count = DIV_ROUND_UP(current_menu->num_entries, capacity);
+    if (current_menu->page >= page_count)
+        current_menu->page = page_count - 1;
+    buttons = current_menu->num_entries - current_menu->page * capacity;
+    if (buttons > capacity)
+        buttons = capacity;
+
+    // Recalculate geometry only for entries that actually exist in the list.
     calculate_button_geometry(current_menu->root_entry, (int) buttons);
-    if (config.highlight) {
+    if (config.highlight && highlight != NULL && current_entry != NULL) {
         highlight->rect.x = current_entry->icon_rect.x - config.highlight_hpadding;
         highlight->rect.y = current_entry->icon_rect.y - config.highlight_vpadding;
     }
@@ -1241,7 +1245,13 @@ static unsigned int menu_page_capacity(const Menu *menu)
 // A function to calculate the layout of the buttons
 static void calculate_button_geometry(Entry *entry, int buttons)
 {
-    geo.num_buttons = buttons;
+    int available = 0;
+    for (Entry *cursor = entry; cursor != NULL && available < buttons; cursor = cursor->next)
+        available++;
+    geo.num_buttons = available;
+    buttons = available;
+    if (entry == NULL || buttons <= 0)
+        return;
 
     /* Dashboard is a single low-profile favourites shelf. Apps and Settings
        use a four-column TV grid with generous gutters. */
@@ -1612,7 +1622,7 @@ static void draw_screen()
 
         // Material 3 app surfaces: calm, rounded containers beneath each tile.
         Entry *card_entry = current_menu->root_entry;
-        for (int i = 0; i < geo.num_buttons; i++) {
+        for (int i = 0; i < geo.num_buttons && card_entry != NULL; i++) {
             int title_height = config.titles_enabled ? card_entry->text_rect.h : 0;
             SDL_Rect card = {
                 card_entry->icon_rect.x - 8,
@@ -1625,7 +1635,7 @@ static void draw_screen()
         }
 
         // Shelf focus uses a restrained warm outline instead of the legacy blue glow.
-        if (config.highlight) {
+        if (config.highlight && highlight != NULL && current_entry != NULL) {
             if (is_shelf_menu()) {
                 SDL_Rect focus = {
                     current_entry->icon_rect.x - 8,
