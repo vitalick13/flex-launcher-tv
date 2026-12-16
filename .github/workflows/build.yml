@@ -113,7 +113,7 @@ jobs:
           grep -q '/assets/icons/brands/youtube.svg$' build/package-files.txt
           ICON_COUNT="$(grep -c 'brands/.*\.svg$' build/package-files.txt)"
           test "$ICON_COUNT" -ge 500
-          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.7'
+          dpkg-deb --field "$PACKAGE" Version | grep -qx '3.2.8'
           (cd build && sha256sum *.deb > SHA256SUMS)
           ls -lh build/*.deb build/SHA256SUMS
 
