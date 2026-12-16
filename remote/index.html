@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#141218">
+<title>Flex Remote</title>
+<style>
+:root{color-scheme:dark;--bg:#141218;--surface:#211f26;--surface2:#2b2930;--surface3:#36343b;--primary:#d0bcff;--on-primary:#381e72;--on:#e6e0e9;--muted:#cac4d0;--outline:#49454f;--error:#f2b8b5;--radius:28px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#30283e 0%,var(--bg) 62%);color:var(--on);font:500 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);touch-action:pan-y}
+button,input,textarea{font:inherit}
+header{height:64px;display:flex;align-items:center;justify-content:space-between;max-width:760px;margin:auto}
+.brand{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:700;letter-spacing:.1px}
+.logo{width:38px;height:38px;border-radius:14px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-size:22px}
+.status{font-size:12px;color:#b9e8c8;background:#183b2b;border-radius:99px;padding:7px 12px}
+main{max-width:760px;margin:6px auto 28px}
+h1{font-size:28px;line-height:1.15;margin:14px 0 5px;letter-spacing:-.6px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 20px}
+.section{font-size:13px;font-weight:700;letter-spacing:.5px;color:var(--muted);margin:22px 4px 10px;text-transform:uppercase}
+.card{background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid #ffffff0b;border-radius:var(--radius);padding:16px;box-shadow:0 12px 35px #0002}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.action{border:0;border-radius:20px;min-height:72px;background:var(--surface2);color:var(--on);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:12px;cursor:pointer}
+.action:active,.pill:active{background:var(--surface3);transform:scale(.98)}
+.ico{width:24px;height:24px;object-fit:contain;display:block}
+.slider-row{display:flex;align-items:center;gap:12px;margin:12px 0 2px}
+.slider-row label{min-width:76px;color:var(--muted);font-size:13px}
+input[type=range]{width:100%;accent-color:var(--primary)}
+.touchpad{height:238px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:24px;background:linear-gradient(145deg,#302c37,#242129);border:1px solid #ffffff13;touch-action:none;user-select:none}
+.touchpad:before{content:"";position:absolute;inset:10px;border:1px dashed #ffffff22;border-radius:18px;pointer-events:none}
+.pad-inner{text-align:center;color:#c9c2d2;pointer-events:none}
+.pad-symbol{width:42px;height:42px;display:block;margin:0 auto 8px;opacity:.95}
+.pad-inner strong{display:block;color:var(--on);font-size:16px}
+.pad-inner small{display:block;margin-top:5px;line-height:1.5;font-size:12px}
+.pad-hint{position:absolute;bottom:15px;left:0;right:0;text-align:center;color:#aaa3b2;font-size:11px;pointer-events:none}
+.pad-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.pill{border:1px solid var(--outline);border-radius:18px;background:var(--surface2);color:var(--on);padding:14px;font-size:18px;font-weight:700}
+#pair{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:24px;z-index:10}
+.dialog{width:min(100%,390px);background:var(--surface);border-radius:28px;padding:24px;border:1px solid var(--outline)}
+.dialog h2{margin:0 0 8px;font-size:22px}
+.dialog p{color:var(--muted);font-size:13px}
+.dialog input,.dialog textarea{width:100%;background:var(--surface2);border:1px solid var(--outline);border-radius:14px;padding:14px;color:var(--on);outline:none;margin:8px 0}
+.primary{border:0;border-radius:99px;padding:13px 22px;background:var(--primary);color:var(--on-primary);font-weight:700;width:100%;margin-top:8px}
+#composer{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:18px;z-index:9}
+#composer textarea{height:130px;resize:vertical}
+.toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#37343d;color:var(--on);padding:11px 16px;border-radius:99px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;z-index:20}
+.toast.show{opacity:1}
+@media(min-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.touchpad{height:270px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">⌖</div>Flex Remote</div><div class="status" id="status">● Offline</div></header>
+<main>
+<h1>Пульт управления</h1><p class="sub">Тачпад, прокрутка, ввод текста и быстрые настройки Debian.</p>
+<div class="section">Быстрые настройки</div>
+<section class="card">
+<div class="grid">
+<button class="action" data-action="volume" data-value="down"><img class="ico" src="/icons/volume-down.svg" alt="">Тише</button>
+<button class="action" data-action="volume" data-value="mute"><img class="ico" src="/icons/volume-off.svg" alt="">Без звука</button>
+<button class="action" data-action="volume" data-value="up"><img class="ico" src="/icons/volume-up.svg" alt="">Громче</button>
+<button class="action" data-action="media" data-value="previous"><img class="ico" src="/icons/skip-previous.svg" alt="">Назад трек</button>
+<button class="action" data-action="media" data-value="play"><img class="ico" src="/icons/play-arrow.svg" alt="">Play / Pause</button>
+<button class="action" data-action="media" data-value="next"><img class="ico" src="/icons/skip-next.svg" alt="">Следующий</button>
+<button class="action" data-action="back"><img class="ico" src="/icons/back.svg" alt="">Назад</button>
+<button class="action" data-action="home"><img class="ico" src="/icons/home.svg" alt="">Лаунчер</button>
+<button class="action" data-action="close"><img class="ico" src="/icons/close.svg" alt="">Закрыть окно</button>
+</div>
+<div class="slider-row"><label for="brightness"><img src="/icons/brightness-6.svg" alt="" style="width:20px;height:20px;vertical-align:middle"> Яркость</label><input id="brightness" type="range" min="35" max="100" value="85"><span id="brightVal">85%</span></div>
+</section>
+<div class="section">Тачпад</div>
+<section class="card">
+<div class="touchpad" id="pad">
+<div class="pad-inner"><img class="pad-symbol" src="/icons/mouse.svg" alt=""><strong>Управление курсором</strong><small>Один палец — движение · тап — левый клик<br>Два пальца — прокрутка · тап двумя — правый клик<br>Удержание ~0,7 с — перетаскивание</small></div>
+<div class="pad-hint">Четыре пальца одновременно — ввод текста</div>
+</div>
+<div class="pad-buttons">
+<button class="pill" data-action="navigate" data-value="left" aria-label="Влево">←</button>
+<button class="pill" data-action="navigate" data-value="right" aria-label="Вправо">→</button>
+</div>
+</section>
+<div class="section">Клавиши</div>
+<section class="card">
+<div class="grid">
+<button class="action" data-action="key" data-key="escape">Esc</button>
+<button class="action" data-action="key" data-key="enter">Enter</button>
+<button class="action" data-action="key" data-key="backspace">⌫ Delete</button>
+<button class="action" data-action="key" data-key="tab">Tab</button>
+<button class="action" data-action="key" data-key="ctrl+l">Адресная строка</button>
+<button class="action" data-action="key" data-key="ctrl+w">Закрыть вкладку</button>
+<button class="action" id="openText"><img class="ico" src="/icons/keyboard.svg" alt="">Ввод текста</button>
+</div>
+</section>
+</main>
+<div id="pair"><div class="dialog"><h2>Подключение к Flex</h2><p>Введи шестизначный PIN с Debian-компьютера. Он хранится только в локальной сети.</p><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><button class="primary" id="pairBtn">Подключить</button></div></div>
+<div id="composer"><div class="dialog"><h2>Ввод текста</h2><p>Текст будет вставлен в активное поле на компьютере.</p><textarea id="textInput" placeholder="Напиши сообщение или адрес сайта..."></textarea><button class="primary" id="sendText">Отправить текст</button><button class="pill" id="cancelText" style="width:100%;margin-top:8px">Отмена</button></div></div>
+<div class="toast" id="toast"></div>
+<script>
+let pin=sessionStorage.getItem("flexPin")||"", screen={width:1920,height:1080};
+const $=id=>document.getElementById(id);
+function toast(message){const t=$("toast");t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
+async function api(action,data={}){if(!pin){$("pair").style.display="grid";throw Error("Нужен PIN")}
+ const response=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin,action,...data})});
+ const result=await response.json();if(!response.ok){if(response.status===401){pin="";sessionStorage.removeItem("flexPin");$("pair").style.display="grid"}throw Error(result.error||"Ошибка пульта")}
+ return result}
+async function connect(){pin=$("pin").value.trim();if(!/^\d{6}$/.test(pin)){toast("Нужен шестизначный PIN");return}
+ try{const state=await api("state");screen=state;sessionStorage.setItem("flexPin",pin);$("pair").style.display="none";$("status").textContent="● Подключено";$("status").style.color="#b9e8c8";if(state.volume!==null)toast("Подключено · звук "+state.volume+"%")}
+ catch(e){toast(e.message)}}
+$("pairBtn").onclick=connect;$("pin").addEventListener("keydown",e=>{if(e.key==="Enter")connect()});
+document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{try{await api(b.dataset.action,{value:b.dataset.value,key:b.dataset.key});}catch(e){toast(e.message)}}));
+let brightTimer; $("brightness").addEventListener("input",e=>{$("brightVal").textContent=e.target.value+"%";clearTimeout(brightTimer);brightTimer=setTimeout(()=>api("brightness",{value:Number(e.target.value)/100}).catch(e=>toast(e.message)),100)});
+function showComposer(){$("composer").style.display="grid";$("textInput").value="";setTimeout(()=>$("textInput").focus(),80)}
+$("openText").onclick=showComposer;
+$("sendText").onclick=async()=>{try{await api("text",{text:$("textInput").value});$("composer").style.display="none";toast("Текст вставлен")}catch(e){toast(e.message)}};
+$("cancelText").onclick=()=>$("composer").style.display="none";
+let pointers=new Map(), prevCentroid=null, moved=false, pending={x:0,y:0}, raf=0, scrollCarry=0, fourTriggered=false, dragging=false, dragTimer=null, gestureHadTwo=false, twoFingerTapCandidate=false;
+function centroid(){let a=[...pointers.values()];return{x:a.reduce((s,p)=>s+p.x,0)/a.length,y:a.reduce((s,p)=>s+p.y,0)/a.length}}
+function flushMove(){raf=0;let x=Math.round(pending.x),y=Math.round(pending.y);pending={x:0,y:0};if(x||y)api("move",{dx:x,dy:y}).catch(e=>toast(e.message))}
+const pad=$("pad");
+pad.addEventListener("pointerdown",e=>{
+ e.preventDefault();pad.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,type:e.pointerType});
+ moved=false;
+ if(pointers.size===1){const id=e.pointerId;dragTimer=setTimeout(()=>{if(pointers.has(id)&&pointers.size===1&&!fourTriggered&&!moved){dragging=true;api("mousedown").catch(err=>toast(err.message))}},720)}
+ if(pointers.size===2){gestureHadTwo=true;twoFingerTapCandidate=[...pointers.values()].every(p=>Math.hypot(p.x-p.startX,p.y-p.startY)<12);if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}
+ if(pointers.size>=4&&!fourTriggered){if(dragTimer){clearTimeout(dragTimer);dragTimer=null}fourTriggered=true;showComposer()}
+});
+pad.addEventListener("pointermove",e=>{
+ if(!pointers.has(e.pointerId)||fourTriggered)return;e.preventDefault();
+ const p=pointers.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(pointers.size===1){if(Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>6){moved=true;if(dragTimer){clearTimeout(dragTimer);dragTimer=null}}pending.x+=dx*2.1;pending.y+=dy*2.1;if(!raf)raf=requestAnimationFrame(flushMove)}
+ else if(pointers.size===2){if(Math.abs(dx)+Math.abs(dy)>5)twoFingerTapCandidate=false;moved=moved||Math.abs(dx)+Math.abs(dy)>2;const c=centroid();if(prevCentroid){scrollCarry+=prevCentroid.y-c.y;while(Math.abs(scrollCarry)>=22){api("scroll",{direction:scrollCarry>0?"up":"down"}).catch(err=>toast(err.message));scrollCarry+=scrollCarry>0?-22:22}}prevCentroid=c}
+});
+function endPointer(e){
+ const p=pointers.get(e.pointerId);if(!p)return;
+ const wasSingle=pointers.size===1;
+ const wasTap=wasSingle&&!moved&&!dragging&&!fourTriggered&&Math.hypot(e.clientX-p.startX,e.clientY-p.startY)<12;
+ if(wasSingle&&dragTimer){clearTimeout(dragTimer);dragTimer=null}
+ pointers.delete(e.pointerId);prevCentroid=null;
+ if(wasSingle&&dragging){if(raf)flushMove();api("mouseup").catch(err=>toast(err.message));dragging=false}
+ else if(wasTap&&!gestureHadTwo)api("click",{button:"left"}).catch(err=>toast(err.message));
+ if(pointers.size===0){
+  if(gestureHadTwo&&twoFingerTapCandidate)api("click",{button:"right"}).catch(err=>toast(err.message));
+  gestureHadTwo=false;twoFingerTapCandidate=false;fourTriggered=false;scrollCarry=0;moved=false;dragging=false
+ }
+}
+pad.addEventListener("pointerup",endPointer);pad.addEventListener("pointercancel",endPointer);pad.addEventListener("contextmenu",e=>e.preventDefault());
+if(pin){$("pin").value=pin;connect()}
+</script>
+</body></html>

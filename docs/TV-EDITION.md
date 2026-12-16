@@ -46,3 +46,8 @@ The arrows indicate page navigation, not a continuous scrolling carousel. The cu
 ## What a deeper Android TV-style fork could add
 
 A source-code redesign could introduce multiple horizontal content rows, large focus-aware cards, animated focus transitions, a left navigation rail, search overlay, weather/system widgets and explicit window activation/restore logic. These are source-code features, not INI settings.
+
+
+## Browser app windows
+
+The TV preset launches YouTube, Kinopoisk, Spotify, ChatGPT and Telegram with Chromium's `--app` mode. Each site opens in its own app-style window without tabs or an address bar, while retaining the normal desktop window controls. Install Chromium separately on Debian (`sudo apt install chromium`); it is intentionally not pulled in as a launcher dependency.

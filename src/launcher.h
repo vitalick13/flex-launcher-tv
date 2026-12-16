@@ -52,6 +52,7 @@
 #define SCMD_SHUTDOWN ":shutdown"
 #define SCMD_RESTART ":restart"
 #define SCMD_SLEEP ":sleep"
+#define SCMD_WALLPAPER ":wallpaper"
 
 typedef enum {
     MODE_SETTING_BACKGROUND,

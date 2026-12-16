@@ -84,7 +84,7 @@ jobs:
       matrix:
         config:
           - name: Debian
-            docker_image: debian:bullseye
+            docker_image: debian:bookworm
             package_ext: .deb
 
     container:
