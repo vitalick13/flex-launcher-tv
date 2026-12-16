@@ -1253,7 +1253,7 @@ static void calculate_button_geometry(Entry *entry, int buttons)
     if (entry == NULL || buttons <= 0)
         return;
 
-    /* Dashboard is a single low-profile favourites shelf. Apps and Settings
+    /* Dashboard is a six-tile low-profile shelf. Apps and Settings
        use a four-column TV grid with generous gutters. */
     if (is_shelf_menu()) {
         const bool dashboard = is_dashboard_menu();
