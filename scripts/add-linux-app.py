@@ -108,7 +108,7 @@ def add_entry(config_path, app):
     start, end = bounds
     entries = []
     for line in lines[start + 1:end]:
-        match = re.match(r"^\\s*Entry\\d+\\s*=\\s*(.*)$", line)
+        match = re.match(r"^\s*Entry\d+\s*=\s*(.*)$", line)
         if match:
             value = match.group(1).strip()
             if app["path"] in value or (value.split(";", 2)[-1].startswith("gio launch ")
@@ -121,7 +121,7 @@ def add_entry(config_path, app):
         raise RuntimeError("Имя или путь приложения содержит неподдерживаемые символы.")
     command = "gio launch " + shlex.quote(app["path"])
     entries.append(f'{app["name"]};{app["icon"]};{command}')
-    rebuilt = [f"Entry{number}={value}\\n" for number, value in enumerate(entries, 1)]
+    rebuilt = [f"Entry{number}={value}\n" for number, value in enumerate(entries, 1)]
     lines[start + 1:end] = rebuilt
     fd, temp = tempfile.mkstemp(prefix=".config.ini.", dir=config_path.parent, text=True)
     try:
