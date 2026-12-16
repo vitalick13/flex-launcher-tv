@@ -25,14 +25,13 @@ with tempfile.TemporaryDirectory() as temp:
 
     config = root / "config.ini"
     config.write_text(
-        "[Main]\nEntry1=YouTube;/icons/youtube.svg;chromium --kiosk https://youtube.com\n"
-        "Entry2=System;/icons/system.svg;:submenu System\n\n[Apps]\n",
+        "[Main]\nEntry1=YouTube;/icons/youtube.svg;chromium --kiosk https://youtube.com\n\n[Apps]\nEntry1=Telegram;/icons/telegram.svg;chromium --kiosk https://web.telegram.org\n",
         encoding="utf-8",
     )
     assert module.add_entry(config, found[0]) is True
     content = config.read_text(encoding="utf-8")
     assert "Browser;" in content
     assert "gio launch" in content
-    assert content.index("Browser;") < content.index("System;")
+    assert "[Apps]" in content\n    assert content.index("Browser;") > content.index("[Apps]")
     assert module.add_entry(config, found[0]) is False
 print("Linux app picker tests passed")
