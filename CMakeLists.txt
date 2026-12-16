@@ -64,7 +64,6 @@ if (UNIX)
     execute_process(
       COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,sys; p=pathlib.Path(sys.argv[1]); compile(p.read_text(encoding='utf-8'),str(p),'exec')"
         "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
-    "${PROJECT_SOURCE_DIR}/scripts/open-website.sh"
       RESULT_VARIABLE ADD_WEBSITE_PYTHON_RESULT
       ERROR_VARIABLE ADD_WEBSITE_PYTHON_ERROR
     )
@@ -257,6 +256,7 @@ install(FILES "${PROJECT_BINARY_DIR}/install/config.ini" DESTINATION "${INSTALL_
 if (UNIX)
   install(PROGRAMS
     "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
+    "${PROJECT_SOURCE_DIR}/scripts/open-website.sh"
     "${PROJECT_SOURCE_DIR}/scripts/manage-websites.sh"
     "${PROJECT_SOURCE_DIR}/scripts/set-weather-location.sh"
     "${PROJECT_SOURCE_DIR}/scripts/start-flex-launcher.sh"
