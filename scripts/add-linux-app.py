@@ -13,7 +13,11 @@ from pathlib import Path
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "flex-launcher/config.ini"
 SYSTEM_CONFIG = Path("/usr/share/flex-launcher/config.ini")
 APP_DIRS = (
+    # User-installed applications take precedence over system-wide entries.
     Path.home() / ".local/share/applications",
+    Path.home() / ".local/share/flatpak/exports/share/applications",
+    Path("/var/lib/flatpak/exports/share/applications"),
+    Path("/var/lib/snapd/desktop/applications"),
     Path("/usr/local/share/applications"),
     Path("/usr/share/applications"),
 )
@@ -58,12 +62,16 @@ def _icon_value(value):
 
 def discover_apps(directories=APP_DIRS):
     found = {}
+    seen_files = set()
     for directory in directories:
         if not directory.is_dir():
             continue
         for path in sorted(directory.glob("*.desktop")):
-            if path.name in found:
+            # The first matching desktop file shadows lower-priority copies,
+            # even when it is Hidden or NoDisplay (XDG override semantics).
+            if path.name in seen_files:
                 continue
+            seen_files.add(path.name)
             parser = configparser.ConfigParser(interpolation=None, strict=False)
             parser.optionxform = str
             try:
