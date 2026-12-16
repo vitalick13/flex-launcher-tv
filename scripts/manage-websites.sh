@@ -136,8 +136,10 @@ def main():
         if url is None:
             return
         url = url.strip()
+        if not re.match(r"^https?://", url, re.I):
+            url = "https://" + url
         if not re.match(r"^https?://[^\s\"'<>]+$", url, re.I):
-            dialog(["--error", "--text=Адрес должен начинаться с http:// или https://"])
+            dialog(["--error", "--text=Укажи корректный адрес сайта"])
             return
         if any(ch in name + url for ch in ";|[]\"\\\r\n\t"):
             dialog(["--error", "--text=Убери из названия и адреса ; | [ ] кавычки и переносы строк."])
