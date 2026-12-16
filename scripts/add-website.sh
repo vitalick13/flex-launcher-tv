@@ -24,8 +24,12 @@ case "$NAME$URL" in *';'*|*'|'*|*'['*|*']'*|*'"'*|*'\\'*|*'
 python3 - "$USER_CONFIG" "$NAME" "$URL" "$USER_DIR" "$GENERIC_ICON" <<'PY'
 import os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 path, name, url, user_dir, generic_icon = sys.argv[1:]
-name, url = name.strip(), url.strip()\nparsed = urlsplit(url)\nif parsed.scheme not in ("http", "https") or not parsed.hostname:\n    raise SystemExit("Некорректный адрес сайта.")
+name, url = name.strip(), url.strip()
+parsed = urlsplit(url)
+if parsed.scheme not in ("http", "https") or not parsed.hostname:
+    raise SystemExit("Некорректный адрес сайта.")
 # Resolve from the installed offline SVG pack; no CDN or network lookup.
 resolver = "/usr/share/flex-launcher/scripts/website-icons.py"
 result = subprocess.run(["python3", resolver, "resolve", url, name],
