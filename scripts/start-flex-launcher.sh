@@ -386,7 +386,8 @@ if main and system:
     ))
     dashboard_apps = all_app_entries[:4]
     dashboard = dashboard_apps + [
-        "Entry5=Settings;/usr/share/flex-launcher/assets/icons/settings.svg;:submenu Settings"
+        "Entry5=Settings;/usr/share/flex-launcher/assets/icons/settings.svg;:submenu Settings",
+        "Entry6=Add App;/usr/share/flex-launcher/assets/icons/add-app.svg;:fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py",
     ]
     write_entries("Main", dashboard)
     write_entries("Apps", all_app_entries)
