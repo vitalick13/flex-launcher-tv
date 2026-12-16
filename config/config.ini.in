@@ -148,7 +148,8 @@ Entry5=Check updates;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-la
 Entry6=Download updates;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/update-manager.py download
 Entry7=Wallpaper;@ICONS_PREFIX@wallpaper.svg;:wallpaper
 Entry8=Add Website;@ICONS_PREFIX@add-website.svg;:fork /usr/share/flex-launcher/scripts/add-website.sh
-Entry9=Manage Websites;@ICONS_PREFIX@manage-websites.svg;:fork /usr/share/flex-launcher/scripts/manage-websites.sh\nEntry13=Add Linux app;@ICONS_PREFIX@apps.svg;:fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py
+Entry9=Manage Websites;@ICONS_PREFIX@manage-websites.svg;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
 Entry10=Weather location;@ICONS_PREFIX@settings.svg;:fork /usr/share/flex-launcher/scripts/set-weather-location.sh
 Entry11=Back;@ICONS_PREFIX@back.svg;:back
 Entry12=Power;@ICONS_PREFIX@power.svg;:submenu System
+Entry13=Add Linux app;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py
