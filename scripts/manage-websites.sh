@@ -140,7 +140,7 @@ def main():
             url = "https:" + url
         elif "://" not in url:
             url = "https://" + url
-        if not re.match(r"^https?://[^\\s\"'<>]+$", url, re.I):
+        if not re.match(r"^https?://[^\s\"'<>]+$", url, re.I):
             dialog(["--error", "--text=Введи корректный адрес сайта, например example.com"])
             return
         if any(ch in name + url for ch in ";|[]\"\\\r\n\t"):
