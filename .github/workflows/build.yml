@@ -6,11 +6,13 @@ on:
       - "tv-v*"
     branches:
       - "tv-v*"
+      - "fix/**"
   pull_request:
     branches:
       - tv-branded-webapps
       - tv-3.0
       - tv-v3.2.2-remote-fix
+      - tv-v3.2.5-fixes
       - master
     paths-ignore:
       - "**/*.md"
@@ -55,6 +57,7 @@ jobs:
           bash -n scripts/add-website.sh scripts/start-flex-launcher.sh
           python3 tests/test_website_icons.py
           python3 tests/test_linux_app_picker.py
+          python3 tests/test_settings_menu.py
           python3 tests/test_update_manager.py
           python3 tests/test_remote_ui.py
           python3 tests/test_svg_icon_rendering.py

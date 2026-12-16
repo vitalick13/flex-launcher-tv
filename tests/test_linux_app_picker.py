@@ -35,4 +35,35 @@ with tempfile.TemporaryDirectory() as temp:
     assert "[Apps]" in content
     assert content.index("Browser;") > content.index("[Apps]")
     assert module.add_entry(config, found[0]) is False
+
+# Flatpak/Snap directories and XDG Hidden overrides.
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+    user = root / "user"
+    system = root / "system"
+    flatpak = root / "flatpak"
+    snap = root / "snap"
+    for directory in (user, system, flatpak, snap):
+        directory.mkdir()
+    (user / "masked.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Masked\nHidden=true\n",
+        encoding="utf-8",
+    )
+    (system / "masked.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Should not appear\nExec=masked\n",
+        encoding="utf-8",
+    )
+    (flatpak / "flatpak-app.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Flatpak App\nExec=flatpak run app\n",
+        encoding="utf-8",
+    )
+    (snap / "snap-app.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Snap App\nExec=snap run app\n",
+        encoding="utf-8",
+    )
+    found = module.discover_apps((user, flatpak, snap, system))
+    names = {item["name"] for item in found}
+    assert "Flatpak App" in names
+    assert "Snap App" in names
+    assert "Should not appear" not in names
 print("Linux app picker tests passed")

@@ -50,7 +50,7 @@ static void strip_field_codes(char *cmd)
         if (cmd[i] == '%' && i > 0 && cmd[i - 1] == ' ')
             start = i;
         else if (start && i > start + 2 && cmd[i] != ' ') {
-            strcpy(cmd + start, cmd + i);
+            memmove(cmd + start, cmd + i, strlen(cmd + i) + 1);
             start = 0;
         }
     }
@@ -65,8 +65,12 @@ void make_directory(const char *directory)
     char buffer[MAX_PATH_CHARS + 1];
     char *i = NULL;
     size_t length;
+    if (directory == NULL || *directory == '\0')
+        return;
     snprintf(buffer, sizeof(buffer), "%s", directory);
     length = strlen(buffer);
+    if (length == 0)
+        return;
     if (buffer[length - 1] == '/')
         buffer[length - 1] = '\0';
     for (i = buffer + 1; *i != '\0'; i++) {
@@ -93,6 +97,11 @@ static bool ends_with(const char *string, const char *phrase)
 // A function to launch an external application
 bool start_process(char *cmd, bool application)
 {
+    if (cmd == NULL || *cmd == '\0') {
+        log_error("Refusing to launch an empty command");
+        return false;
+    }
+
     // Check if the command is an XDG .desktop file
     char *exec = NULL;
     char *tmp = strdup(cmd);
@@ -145,22 +154,32 @@ bool start_process(char *cmd, bool application)
                 NULL
             };
             execvp(file, (char* const*) args);
-            break;
+            // Never continue executing the launcher event loop in the forked child.
+            _exit(127);
 
         // Parent process
         default:
-            if (!application) 
+            if (!application) {
+                free(exec);
                 return true;
-            int status;
+            }
+            int status = 0;
 
-            // Check to see if the shell successfully launched
+            // A non-blocking wait may report that the child is still running.
+            // Inspect the status only when waitpid actually reaped the child.
             SDL_Delay(10);
-            waitpid(child_pid, &status, WNOHANG);
-            if (WIFEXITED(status) && WEXITSTATUS(status) > 126) {
+            pid_t waited = waitpid(child_pid, &status, WNOHANG);
+            if (waited == child_pid && WIFEXITED(status) && WEXITSTATUS(status) >= 126) {
                 log_error("Application failed to launch");
+                free(exec);
                 return false;
             }
-            log_debug("Application launched successfully");
+            if (waited < 0) {
+                log_error("Could not inspect application launch status");
+                free(exec);
+                return false;
+            }
+            log_debug("Application launch request submitted");
             break;
     }
     free(exec);

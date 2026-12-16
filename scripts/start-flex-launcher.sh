@@ -399,7 +399,9 @@ if main and system:
         "airplay-control.py toggle"
     )
     settings_entries = [line for line in settings_entries
-                        if not any(token in line for token in remove_commands)]
+                        if not any(token in line for token in remove_commands)
+                        and not re.match(r"^\s*Entry\d+\s*=\s*Back\s*;", line, re.I)
+                        and not re.search(r";\s*:back\s*$", line, re.I)]
     settings_actions = [
         ("Quick Settings", "/usr/share/flex-launcher/assets/icons/settings.svg",
          ":fork python3 /usr/share/flex-launcher/scripts/system-settings.py quick"),
@@ -409,6 +411,8 @@ if main and system:
         ("AirPlay", "/usr/share/flex-launcher/assets/icons/airplay.svg",
          ":fork python3 /usr/share/flex-launcher/scripts/airplay-control.py toggle"),
         ("Power", "/usr/share/flex-launcher/assets/icons/power.svg", ":submenu System"),
+        ("Add Linux app", "/usr/share/flex-launcher/assets/icons/settings.svg",
+         ":fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py"),
     ]
     for label, icon, command in settings_actions:
         if not any(command in line for line in settings_entries):
