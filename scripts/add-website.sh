@@ -32,7 +32,9 @@ def bounds(lines, section):
 
 def apps():
     result = {}
-    for root in (Path.home()/".local/share/applications", Path("/usr/local/share/applications"), Path("/usr/share/applications")):
+    for root in (Path.home()/".local/share/applications", Path.home()/".local/share/flatpak/exports/share/applications",
+                 Path("/var/lib/flatpak/exports/share/applications"), Path("/var/lib/snapd/desktop/applications"),
+                 Path("/usr/local/share/applications"), Path("/usr/share/applications")):
         if not root.is_dir(): continue
         for f in root.rglob("*.desktop"):
             try:
