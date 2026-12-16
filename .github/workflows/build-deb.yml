@@ -1,4 +1,4 @@
-name: Build Debian package
+name: Build and publish Debian release
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: flex-launcher-tv-package-release
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-deb:
@@ -19,33 +19,48 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Read version
+        id: version
+        run: |
+          VERSION="$(sed -nE 's/^[[:space:]]*VERSION[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n1)"
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=tv-v$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake build-essential pkg-config libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libinih-dev
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DPACKAGE=DEB
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DPACKAGE=DEB -DCPACK_DEBIAN_PACKAGE_ARCHITECTURE=amd64
 
-      - name: Build
-        run: cmake --build build --parallel 2
+      - name: Build package
+        run: cmake --build build --target package --parallel 2
 
-      - name: Package
+      - name: Verify package
         run: |
+          DEB="$(find build -maxdepth 1 -name '*.deb' -print -quit)"
+          test -n "$DEB"
+          dpkg-deb --info "$DEB"
           mkdir -p dist
-          cpack --config build/CPackConfig.cmake -G DEB -B dist
-          ls -lh dist/*.deb
+          cp "$DEB" dist/
 
-      - name: Publish release
+      - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: tv-v2.2.2
-          name: Flex Launcher TV v2.2.2
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Flex Launcher TV v${{ steps.version.outputs.version }}
           body: |
-            Debian 12/13 x86-64 build of the Flex Launcher TV edition.
-            Includes the Kafka-inspired burgundy/purple theme, lower rounded app rail,
-            page arrows, Falkon shortcuts, clock and persistent launcher-window behavior.
-            Download the Kafka background separately; see docs/TV-EDITION.md.
+            Flex Launcher TV v${{ steps.version.outputs.version }} for Debian 12/13 x86-64.
+
+            Included:
+            - Fullscreen website launching in Falkon/Chromium/Firefox.
+            - Fixed Add Website flow with automatic HTTPS normalization.
+            - Add installed Linux desktop applications (Debian, Flatpak and Snap).
+            - Unified launcher startup path for terminal and Applications menu.
+            - Launcher binary and per-user configuration migration fixes.
+            - Existing TV edition theme, layout, remote control and launcher features.
           files: dist/*.deb
           make_latest: true
           overwrite_files: true
