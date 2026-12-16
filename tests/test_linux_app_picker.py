@@ -66,4 +66,48 @@ with tempfile.TemporaryDirectory() as temp:
     assert "Flatpak App" in names
     assert "Snap App" in names
     assert "Should not appear" not in names
+
+# Manually selected .desktop shortcuts are converted into launcher entries.
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+    shortcut = root / "Discord.desktop"
+    shortcut.write_text(
+        "[Desktop Entry]\nType=Application\nName=Discord\nExec=discord\nIcon=discord\n",
+        encoding="utf-8",
+    )
+    app = module.selected_app(str(shortcut))
+    assert app["name"] == "Discord"
+    assert app["command"].startswith("gio launch ")
+    config = root / "config.ini"
+    config.write_text("[Apps]\n", encoding="utf-8")
+    assert module.add_entry(config, app) is True
+    assert "Discord;" in config.read_text(encoding="utf-8")
+
+
+# AppImages can be selected directly; spaces in paths remain safely quoted.
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+    appimage = root / "Epic Games Launcher.AppImage"
+    appimage.write_bytes(b"fake AppImage test fixture")
+    appimage.chmod(0o755)
+    app = module.selected_app(str(appimage))
+    assert app["name"] == "Epic Games Launcher"
+    assert app["command"].startswith("'") and "Epic Games Launcher.AppImage" in app["command"]
+    config = root / "config.ini"
+    config.write_text("[Apps]\n", encoding="utf-8")
+    assert module.add_entry(config, app) is True
+    assert app["command"] in config.read_text(encoding="utf-8")
+
+
+# A non-executable AppImage is rejected instead of creating a broken tile.
+with tempfile.TemporaryDirectory() as temp:
+    appimage = Path(temp) / "not-executable.AppImage"
+    appimage.write_bytes(b"fixture")
+    try:
+        module.selected_app(str(appimage))
+    except RuntimeError as exc:
+        assert "исполняемым" in str(exc)
+    else:
+        raise AssertionError("non-executable AppImage should be rejected")
+
 print("Linux app picker tests passed")
