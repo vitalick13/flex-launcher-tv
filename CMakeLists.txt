@@ -300,6 +300,7 @@ if (UNIX)
     "${PROJECT_SOURCE_DIR}/scripts/airplay-control.py"
     "${PROJECT_SOURCE_DIR}/scripts/update-manager.py"
     "${PROJECT_SOURCE_DIR}/scripts/website-icons.py"
+    "${PROJECT_SOURCE_DIR}/scripts/add-linux-app.py"
     "${PROJECT_SOURCE_DIR}/scripts/refresh-website-icons.py"
     DESTINATION "${CMAKE_INSTALL_PREFIX}/share/${EXECUTABLE_TITLE}/scripts"
   )
