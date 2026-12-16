@@ -6,6 +6,7 @@ on:
       - "tv-v*"
     branches:
       - "tv-v*"
+      - "fix/**"
   pull_request:
     branches:
       - tv-branded-webapps
