@@ -50,7 +50,7 @@ jobs:
 
       - name: Validate Python and shell helpers
         run: |
-          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/refresh-website-icons.py scripts/system-settings.py scripts/update-manager.py
+          python3 -m py_compile scripts/build-brand-icon-pack.py scripts/website-icons.py scripts/refresh-website-icons.py scripts/system-settings.py scripts/update-manager.py scripts/add-linux-app.py
           bash -n scripts/add-website.sh scripts/start-flex-launcher.sh
           python3 tests/test_website_icons.py
           python3 tests/test_linux_app_picker.py
