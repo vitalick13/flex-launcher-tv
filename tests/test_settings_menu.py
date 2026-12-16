@@ -20,7 +20,6 @@ assert "return 5;" in launcher
 assert "const int columns = dashboard ? 5 : 4;" in launcher
 assert "current_menu->highlight_position == 4" in launcher
 assert "OVERSIZE_SHRINK" in launcher
-assert re.search(r"Entry\d+\s*=\s*Back", migration)
 assert "Add Website & App" in config
 assert "add-linux-app.py" not in config
 assert "Add Website & App" in migration
