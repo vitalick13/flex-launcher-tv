@@ -222,6 +222,6 @@ if main and system:
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 PY
-    exec /usr/bin/flex-launcher -c "$USER_CONFIG"
+    exec /usr/lib/flex-launcher/flex-launcher -c "$USER_CONFIG"
 fi
-exec /usr/bin/flex-launcher -c /usr/share/flex-launcher/config.ini
+exec /usr/lib/flex-launcher/flex-launcher -c /usr/share/flex-launcher/config.ini
