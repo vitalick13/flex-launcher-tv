@@ -131,13 +131,17 @@ def main():
         if name is None or not name.strip():
             return
         url = dialog(["--entry", "--title=Изменить сайт",
-                      "--text=Полный адрес сайта (http:// или https://)",
+                      "--text=Адрес сайта (например example.com; протокол добавится автоматически)",
                       f'--entry-text={item["url"]}'])
         if url is None:
             return
         url = url.strip()
-        if not re.match(r"^https?://[^\s\"'<>]+$", url, re.I):
-            dialog(["--error", "--text=Адрес должен начинаться с http:// или https://"])
+        if url.startswith("//"):
+            url = "https:" + url
+        elif "://" not in url:
+            url = "https://" + url
+        if not re.match(r"^https?://[^\\s\"'<>]+$", url, re.I):
+            dialog(["--error", "--text=Введи корректный адрес сайта, например example.com"])
             return
         if any(ch in name + url for ch in ";|[]\"\\\r\n\t"):
             dialog(["--error", "--text=Убери из названия и адреса ; | [ ] кавычки и переносы строк."])
