@@ -10,7 +10,14 @@ FORM="$(zenity --forms --title="Add website" --text="Сайт появится �
 NAME=${FORM%%|*}
 URL=${FORM#*|}
 [ -n "$NAME" ] && [ -n "$URL" ] || exit 0
-case "$URL" in https://*|http://*) ;; *) zenity --error --text="Адрес должен начинаться с http:// или https://" 2>/dev/null || true; exit 1 ;; esac
+case "$URL" in
+    https://*|http://*) ;;
+    *) URL="https://$URL" ;;
+esac
+case "$URL" in
+    https://*|http://*) ;;
+    *) zenity --error --text="Укажи корректный адрес сайта." 2>/dev/null || true; exit 1 ;;
+esac
 case "$NAME$URL" in *';'*|*'|'*|*'['*|*']'*|*'"'*|*'\\'*|*'
 '*|*"	"*) zenity --error --text="Убери кавычки, табуляцию, ; и скобки." 2>/dev/null || true; exit 1 ;; esac
 
@@ -18,7 +25,7 @@ python3 - "$USER_CONFIG" "$NAME" "$URL" "$USER_DIR" "$GENERIC_ICON" <<'PY'
 import os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 path, name, url, user_dir, generic_icon = sys.argv[1:]
-name, url = name.strip(), url.strip()
+name, url = name.strip(), url.strip()\nparsed = urlsplit(url)\nif parsed.scheme not in ("http", "https") or not parsed.hostname:\n    raise SystemExit("Некорректный адрес сайта.")
 # Resolve from the installed offline SVG pack; no CDN or network lookup.
 resolver = "/usr/share/flex-launcher/scripts/website-icons.py"
 result = subprocess.run(["python3", resolver, "resolve", url, name],
