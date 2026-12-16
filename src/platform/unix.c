@@ -50,7 +50,7 @@ static void strip_field_codes(char *cmd)
         if (cmd[i] == '%' && i > 0 && cmd[i - 1] == ' ')
             start = i;
         else if (start && i > start + 2 && cmd[i] != ' ') {
-            strcpy(cmd + start, cmd + i);
+            memmove(cmd + start, cmd + i, strlen(cmd + i) + 1);
             start = 0;
         }
     }
@@ -97,6 +97,11 @@ static bool ends_with(const char *string, const char *phrase)
 // A function to launch an external application
 bool start_process(char *cmd, bool application)
 {
+    if (cmd == NULL || *cmd == '\0') {
+        log_error("Refusing to launch an empty command");
+        return false;
+    }
+
     // Check if the command is an XDG .desktop file
     char *exec = NULL;
     char *tmp = strdup(cmd);
@@ -149,7 +154,8 @@ bool start_process(char *cmd, bool application)
                 NULL
             };
             execvp(file, (char* const*) args);
-            break;
+            // Never continue executing the launcher event loop in the forked child.
+            _exit(127);
 
         // Parent process
         default:
@@ -163,7 +169,7 @@ bool start_process(char *cmd, bool application)
             // Inspect the status only when waitpid actually reaped the child.
             SDL_Delay(10);
             pid_t waited = waitpid(child_pid, &status, WNOHANG);
-            if (waited == child_pid && WIFEXITED(status) && WEXITSTATUS(status) > 126) {
+            if (waited == child_pid && WIFEXITED(status) && WEXITSTATUS(status) >= 126) {
                 log_error("Application failed to launch");
                 free(exec);
                 return false;
