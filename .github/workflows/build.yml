@@ -11,6 +11,7 @@ on:
       - tv-branded-webapps
       - tv-3.0
       - tv-v3.2.2-remote-fix
+      - tv-v3.2.5-fixes
       - master
     paths-ignore:
       - "**/*.md"
