@@ -1,3 +1,8 @@
+## v3.2.7 (2026-12-16)
+- Add a dedicated Add App tile to the Dashboard so users can find the Linux application picker immediately.
+- Support adding executable AppImages and .desktop shortcuts from the Dashboard; retain the Settings shortcut.
+- Migrate existing per-user configurations to expose the new Dashboard tile.
+
 ## v3.2.6 (2026-12-16)
 - Add a native file picker for manually adding Linux .desktop applications and executable AppImages.
 - Preserve application paths containing spaces and detect duplicate entries.
