@@ -1,3 +1,7 @@
+## v3.2.6 (2026-12-16)
+- Add a native file picker for manually adding Linux .desktop applications and executable AppImages.
+- Preserve application paths containing spaces and detect duplicate entries.
+
 ## v3.2.1 (2026-12-15)
 - Prefer the refreshed 600-icon offline brand SVG pack over legacy built-in icons for recognized services, including YouTube, Telegram, X, ChatGPT/OpenAI, Spotify, and other mapped sites.
 - Refresh existing user-config website/app entries at launcher startup without replacing custom icons for unknown sites.
