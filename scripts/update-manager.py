@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 
 REPOSITORY = "vitalick13/flex-launcher-tv"
-API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"
 VERSION_FILE = Path("/usr/share/flex-launcher/version.txt")
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "flex-launcher"
 STATE_FILE = CACHE_DIR / "available-update.json"
@@ -71,31 +71,45 @@ def request_json(url):
 
 
 def latest_release():
-    release = request_json(API_URL)
-    tag = str(release.get("tag_name", ""))
-    version = version_tuple(tag)
-    if not version:
-        raise RuntimeError("У релиза некорректный номер версии.")
+    releases = request_json(API_URL)
+    if not isinstance(releases, list):
+        raise RuntimeError("GitHub вернул некорректный список релизов.")
+
+    # This fork has an independent 3.x release channel. Never let a newer
+    # published 2.x upstream-compatible tag hide a newer 3.x release.
+    candidates = []
+    for release in releases:
+        if release.get("draft") or release.get("prerelease"):
+            continue
+        tag = str(release.get("tag_name", ""))
+        match = re.fullmatch(r"tv-v(3)\.(\d+)\.(\d+)", tag)
+        if not match:
+            continue
+        version = tuple(map(int, match.groups()))
+        candidates.append((version, release))
+
+    if not candidates:
+        raise RuntimeError("Не найден опубликованный стабильный релиз Flex Launcher 3.x.")
+    version, release = max(candidates, key=lambda item: item[0])
+    tag = str(release["tag_name"])
+    version_text = ".".join(map(str, version))
+    package_name = f"flex-launcher_{version_text}_amd64.deb"
     assets = release.get("assets", [])
-    package = next((item for item in assets
-                    if re.fullmatch(r"flex-launcher_[0-9][A-Za-z0-9.+~-]*_amd64\.deb",
-                                    str(item.get("name", "")))), None)
-    checksums = next((item for item in assets
-                      if item.get("name") == "SHA256SUMS"), None)
+    package = next((item for item in assets if item.get("name") == package_name), None)
+    checksums = next((item for item in assets if item.get("name") == "SHA256SUMS"), None)
     if not package or not checksums:
-        raise RuntimeError("В последнем релизе нет Debian-пакета или SHA256SUMS.")
+        raise RuntimeError(f"В релизе {tag} нет ожидаемого Debian-пакета или SHA256SUMS.")
     for asset in (package, checksums):
         url = str(asset.get("browser_download_url", ""))
-        if not url.startswith(f"https://github.com/{REPOSITORY}/releases/download/"):
+        if not url.startswith(f"https://github.com/{REPOSITORY}/releases/download/{tag}/"):
             raise RuntimeError("Ссылка на файл релиза не прошла проверку.")
     return {
-        "tag": tag, "version": ".".join(map(str, version)),
-        "package_name": package["name"],
+        "tag": tag, "version": version_text,
+        "package_name": package_name,
         "package_url": package["browser_download_url"],
         "checksum_url": checksums["browser_download_url"],
         "package_size": int(package.get("size", 0)),
     }
-
 
 def check():
     try:
@@ -168,12 +182,12 @@ def install_and_restart(package_path):
             output = output.decode("utf-8", errors="replace")
         detail = output[-1800:].strip()
         raise RuntimeError("Истекло время ожидания системной установки."
-                           + ("\\n\\n" + detail if detail else "")) from exc
+                           + ("\n\n" + detail if detail else "")) from exc
     if result.returncode != 0:
         detail = (result.stdout or "")[-1800:].strip()
         raise RuntimeError("Установка отменена или завершилась ошибкой."
                            " Текущая версия не была заменена."
-                           + ("\\n\\n" + detail if detail else ""))
+                           + ("\n\n" + detail if detail else ""))
     pgrep = shutil.which("pgrep")
     pids = []
     if pgrep:

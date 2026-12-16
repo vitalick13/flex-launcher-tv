@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.18)
 project("Flex Launcher" 
   LANGUAGES C
-  VERSION 3.2.4
+  VERSION 3.2.5
   DESCRIPTION "Customizable HTPC Application Launcher"
   HOMEPAGE_URL "https://github.com/vitalick13/flex-launcher-tv"
 )
@@ -61,6 +61,7 @@ if (UNIX)
         "${PROJECT_SOURCE_DIR}/scripts/airplay-control.py"
         "${PROJECT_SOURCE_DIR}/scripts/update-manager.py"
         "${PROJECT_SOURCE_DIR}/scripts/website-icons.py"
+        "${PROJECT_SOURCE_DIR}/scripts/add-linux-app.py"
         "${PROJECT_SOURCE_DIR}/remote/remote_server.py"
       RESULT_VARIABLE PYTHON_SYNTAX_RESULT
       ERROR_VARIABLE PYTHON_SYNTAX_ERROR
@@ -299,6 +300,7 @@ if (UNIX)
     "${PROJECT_SOURCE_DIR}/scripts/airplay-control.py"
     "${PROJECT_SOURCE_DIR}/scripts/update-manager.py"
     "${PROJECT_SOURCE_DIR}/scripts/website-icons.py"
+    "${PROJECT_SOURCE_DIR}/scripts/add-linux-app.py"
     "${PROJECT_SOURCE_DIR}/scripts/refresh-website-icons.py"
     DESTINATION "${CMAKE_INSTALL_PREFIX}/share/${EXECUTABLE_TITLE}/scripts"
   )

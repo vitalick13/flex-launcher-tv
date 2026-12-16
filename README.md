@@ -43,7 +43,7 @@ cat ~/.config/flex-launcher/remote.pin
 
 The pairing PIN is also displayed on the launcher home screen below the weather label, so it does not need to be retrieved from a terminal. The remote switches between two exclusive layouts: a touchpad and a physical-remote-style D-pad with four directional buttons and a central OK key. Touchpad swipes send directional navigation while Flex Launcher is active; in other applications, one finger moves the pointer and taps click, a two-finger tap right-clicks, two-finger movement scrolls, a 0.7-second hold starts dragging, and four simultaneous fingers open text entry. Quick actions include volume, media keys, display gamma, Escape, launcher focus and closing the active window. The remote uses `xdotool`, `xclip`, `pactl`, and `xrandr`; do not forward port 8765 to the public internet.
 
-When adding a website, the launcher recognizes popular domains and downloads the matching SVG brand mark from [Simple Icons](https://simpleicons.org/) into the user's local Flex Launcher icon cache. The curated domain catalogue covers services such as Gmail, Reddit, Instagram, Steam, GitHub, Netflix, Discord, and many others. Unknown domains keep the generic website icon. Simple Icons brand assets are distributed under CC0 1.0. Re-adding the same URL updates its existing card instead of creating another copy; Manage Websites also offers removal of all duplicate cards for a URL.
+The **Settings → Add Linux app** action lists installed desktop applications and adds the selected app to the Apps catalogue. It launches the original `.desktop` entry through GIO instead of reconstructing its command line. Website addresses are normalized to HTTPS when no scheme is supplied.\n\nWhen adding a website, the launcher recognizes popular domains and downloads the matching SVG brand mark from [Simple Icons](https://simpleicons.org/) into the user's local Flex Launcher icon cache. The curated domain catalogue covers services such as Gmail, Reddit, Instagram, Steam, GitHub, Netflix, Discord, and many others. Unknown domains keep the generic website icon. Simple Icons brand assets are distributed under CC0 1.0. Re-adding the same URL updates its existing card instead of creating another copy; Manage Websites also offers removal of all duplicate cards for a URL.
 
 ## About
 
@@ -62,7 +62,7 @@ Executables are available for Windows 64 bit, Linux x86-64, and Raspberry Pi. Yo
 Download the win64 .zip file from the [latest release](https://github.com/complexlogic/flex-launcher/releases/latest) and extract the contents to a directory of your choice.
 
 ### Linux
-Binary packages are available for APT and pacman based distributions. For the Debian TV fork, use the [TV release](https://github.com/vitalick13/flex-launcher-tv/releases/tag/tv-v2.2.2).
+Binary packages are available for APT and pacman based distributions. For the Debian TV fork, use the [TV release](https://github.com/vitalick13/flex-launcher-tv/releases/tag/tv-v3.2.5).
 
 #### Copying Assets to Home Directory
 The Linux packages install a default config file and assets to `/usr/share/flex-launcher`. It is strongly recommended to not edit this config file directly, as it will be overwritten if you upgrade. Existing user config files take precedence.
