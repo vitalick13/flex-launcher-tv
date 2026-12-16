@@ -13,11 +13,11 @@ with tempfile.TemporaryDirectory() as temp:
     apps = root / "apps"
     apps.mkdir()
     (apps / "browser.desktop").write_text(
-        "[Desktop Entry]\\nType=Application\\nName=Browser\\nExec=browser %U\\nIcon=browser\\n",
+        "[Desktop Entry]\nType=Application\nName=Browser\nExec=browser %U\nIcon=browser\n",
         encoding="utf-8",
     )
     (apps / "hidden.desktop").write_text(
-        "[Desktop Entry]\\nType=Application\\nName=Hidden\\nNoDisplay=true\\nExec=hidden\\n",
+        "[Desktop Entry]\nType=Application\nName=Hidden\nNoDisplay=true\nExec=hidden\n",
         encoding="utf-8",
     )
     found = module.discover_apps((apps,))
@@ -25,8 +25,8 @@ with tempfile.TemporaryDirectory() as temp:
 
     config = root / "config.ini"
     config.write_text(
-        "[Main]\\nEntry1=YouTube;/icons/youtube.svg;chromium --kiosk https://youtube.com\\n"
-        "Entry2=System;/icons/system.svg;:submenu System\\n\\n[Apps]\\n",
+        "[Main]\nEntry1=YouTube;/icons/youtube.svg;chromium --kiosk https://youtube.com\n"
+        "Entry2=System;/icons/system.svg;:submenu System\n\n[Apps]\n",
         encoding="utf-8",
     )
     assert module.add_entry(config, found[0]) is True
