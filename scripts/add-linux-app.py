@@ -18,7 +18,7 @@ APP_DIRS = (
     Path("/usr/share/applications"),
 )
 ICON_DIRS = (Path("/usr/share/icons/hicolor"), Path("/usr/share/pixmaps"))
-BAD_CHARS = re.compile(r"[;|\\[\\]\\\"\\\\\\r\\n\\t]")
+BAD_CHARS = re.compile(r"[;|\[\]\\"\\\r\n\t]")
 
 
 def _desktop_name(entry):
@@ -90,7 +90,7 @@ def _bounds(lines, section):
     start = next((i for i, line in enumerate(lines) if line.strip() == f"[{section}]"), None)
     if start is None:
         return None
-    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\\s*\\[", lines[i])), len(lines))
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*\[", lines[i])), len(lines))
     return start, end
 
 
@@ -103,7 +103,7 @@ def add_entry(config_path, app):
     existing = []
     system_tile = None
     for line in lines[start + 1:end]:
-        match = re.match(r"^\\s*Entry(\\d+)\\s*=\\s*(.*)$", line)
+        match = re.match(r"^\s*Entry(\d+)\s*=\s*(.*)$", line)
         if not match:
             existing.append(line)
             continue
@@ -122,21 +122,21 @@ def add_entry(config_path, app):
     if BAD_CHARS.search(app["name"] + app["icon"] + app["path"]):
         raise RuntimeError("Имя или путь приложения содержит неподдерживаемые символы.")
     command = "gio launch " + shlex.quote(app["path"])
-    existing.append(f'{app["name"]};{app["icon"]};{command}\\n')
+    existing.append(f'{app["name"]};{app["icon"]};{command}\n')
     if system_tile:
-        existing.append(system_tile + "\\n")
+        existing.append(system_tile + "\n")
     else:
-        existing.append("System;/usr/share/flex-launcher/assets/icons/system.svg;:submenu System\\n")
+        existing.append("System;/usr/share/flex-launcher/assets/icons/system.svg;:submenu System\n")
     rebuilt = []
     number = 1
     for line in existing:
-        if re.match(r"^\\s*Entry\\d+\\s*=", line):
+        if re.match(r"^\s*Entry\d+\s*=", line):
             value = line.split("=", 1)[1].strip()
         else:
             value = line.strip()
         if not value:
             continue
-        rebuilt.append(f"Entry{number}={value}\\n")
+        rebuilt.append(f"Entry{number}={value}\n")
         number += 1
     lines[start + 1:end] = rebuilt
     config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -164,7 +164,7 @@ def main():
         subprocess.run(["zenity", "--info", "--title=Add Linux app",
                         "--text=Не найдено установленных графических приложений."], check=False)
         return 0
-    rows = "".join(f'{item["id"]}\\t{item["name"]}\\n' for item in apps)
+    rows = "".join(f'{item["id"]}\t{item["name"]}\n' for item in apps)
     result = subprocess.run(
         ["zenity", "--list", "--title=Add Linux app",
          "--text=Выбери установленное приложение для главного экрана",
