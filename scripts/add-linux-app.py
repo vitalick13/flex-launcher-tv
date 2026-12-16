@@ -127,8 +127,6 @@ def add_entry(config_path, app):
     if has_bad_chars(app["name"] + app["icon"] + app["path"]):
         raise RuntimeError("Имя или путь приложения содержит неподдерживаемые символы.")
     command = app.get("command") or ("gio launch " + shlex.quote(app["path"]))
-    if has_bad_chars(command):
-        raise RuntimeError("Команда запуска содержит неподдерживаемые символы.")
     entries.append(f'{app["name"]};{app["icon"]};{command}')
     rebuilt = [f"Entry{number}={value}\n" for number, value in enumerate(entries, 1)]
     lines[start + 1:end] = rebuilt
