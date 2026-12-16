@@ -118,14 +118,13 @@ MusicWidget=true
 @SETTING_GAMEPAD_BUTTON_DPAD_LEFT@=:left
 @SETTING_GAMEPAD_BUTTON_DPAD_RIGHT@=:right
 
-# Main Dashboard: four pinned starter apps, Settings, and a direct Add App action.
+# Main Dashboard: four pinned starter apps and Settings.
 [@DEFAULT_MENU@]
 Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
 Entry2=Kinopoisk;@ICONS_PREFIX@kinopoisk.svg;chromium --kiosk --app="https://hd.kinopoisk.ru"
 Entry3=Spotify;@ICONS_PREFIX@spotify.svg;chromium --kiosk --app="https://open.spotify.com"
 Entry4=ChatGPT;@ICONS_PREFIX@chatgpt.svg;chromium --kiosk --app="https://chatgpt.com"
 Entry5=Settings;@ICONS_PREFIX@settings.svg;:submenu Settings
-Entry6=Add App;@ICONS_PREFIX@add-app.svg;:fork python3 /usr/share/flex-launcher/scripts/add-linux-app.py
 
 [Apps]
 Entry1=YouTube;@ICONS_PREFIX@youtube.svg;chromium --kiosk --app="https://www.youtube.com"
@@ -148,7 +147,7 @@ Entry4=AirPlay;@ICONS_PREFIX@airplay.svg;:fork python3 /usr/share/flex-launcher/
 Entry5=Check updates;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/update-manager.py check
 Entry6=Download updates;@ICONS_PREFIX@settings.svg;:fork python3 /usr/share/flex-launcher/scripts/update-manager.py download
 Entry7=Wallpaper;@ICONS_PREFIX@wallpaper.svg;:wallpaper
-Entry8=Add Website;@ICONS_PREFIX@add-website.svg;:fork /usr/share/flex-launcher/scripts/add-website.sh
+Entry8=Add Website & App;@ICONS_PREFIX@add-website.svg;:fork /usr/share/flex-launcher/scripts/add-website.sh
 Entry9=Manage Websites;@ICONS_PREFIX@manage-websites.svg;:fork /usr/share/flex-launcher/scripts/manage-websites.sh
 Entry10=Weather location;@ICONS_PREFIX@settings.svg;:fork /usr/share/flex-launcher/scripts/set-weather-location.sh
 Entry11=Power;@ICONS_PREFIX@power.svg;:submenu System
