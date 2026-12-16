@@ -18,7 +18,8 @@ APP_DIRS = (
     Path("/usr/share/applications"),
 )
 ICON_DIRS = (Path("/usr/share/icons/hicolor"), Path("/usr/share/pixmaps"))
-BAD_CHARS = re.compile(r"[;|\[\]\\"\\\r\n\t]")
+def has_bad_chars(value):
+    return any(ord(ch) < 32 or ch in ';|[]' + chr(34) + chr(92) for ch in value)
 
 
 def _desktop_name(entry):
@@ -32,7 +33,7 @@ def _desktop_name(entry):
 def _icon_value(value):
     value = value.strip()
     if not value:
-        return "/usr/share/flex-launcher/assets/icons/apps.svg"
+        return "/usr/share/flex-launcher/assets/icons/settings.svg"
     candidate = Path(value)
     if candidate.is_absolute() and candidate.is_file():
         return str(candidate)
@@ -72,7 +73,7 @@ def discover_apps(directories=APP_DIRS):
             if entry.get("Terminal", "false").lower() == "true":
                 continue
             name = _desktop_name(entry)
-            if not name or BAD_CHARS.search(name):
+            if not name or has_bad_chars(name):
                 continue
             try_exec = entry.get("TryExec", "").strip()
             if try_exec and not (Path(try_exec).exists() or shutil.which(try_exec)):
@@ -119,25 +120,23 @@ def add_entry(config_path, app):
         if app["path"] in command or (command.startswith("gio launch ") and app["id"] in command):
             return False
         existing.append(line)
-    if BAD_CHARS.search(app["name"] + app["icon"] + app["path"]):
+    if has_bad_chars(app["name"] + app["icon"] + app["path"]):
         raise RuntimeError("Имя или путь приложения содержит неподдерживаемые символы.")
     command = "gio launch " + shlex.quote(app["path"])
-    existing.append(f'{app["name"]};{app["icon"]};{command}\n')
+    existing.append(f'Entry999={app["name"]};{app["icon"]};{command}\n')
     if system_tile:
-        existing.append(system_tile + "\n")
+        existing.append("Entry998=" + system_tile + "\n")
     else:
-        existing.append("System;/usr/share/flex-launcher/assets/icons/system.svg;:submenu System\n")
+        existing.append("Entry998=System;/usr/share/flex-launcher/assets/icons/system.svg;:submenu System\n")
     rebuilt = []
     number = 1
     for line in existing:
-        if re.match(r"^\s*Entry\d+\s*=", line):
-            value = line.split("=", 1)[1].strip()
+        match = re.match(r"^\s*Entry\d+\s*=\s*(.*)$", line)
+        if match:
+            rebuilt.append(f"Entry{number}={match.group(1).strip()}\n")
+            number += 1
         else:
-            value = line.strip()
-        if not value:
-            continue
-        rebuilt.append(f"Entry{number}={value}\n")
-        number += 1
+            rebuilt.append(line)
     lines[start + 1:end] = rebuilt
     config_path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix=".config.ini.", dir=config_path.parent, text=True)
