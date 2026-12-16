@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.18)
 project("Flex Launcher" 
   LANGUAGES C
-  VERSION 2.2.16
+  VERSION 2.2.17
   DESCRIPTION "Customizable HTPC Application Launcher"
   HOMEPAGE_URL "https://github.com/vitalick13/flex-launcher-tv"
 )
@@ -62,8 +62,9 @@ if (UNIX)
     endif ()
 
     execute_process(
-      COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,re,sys; p=pathlib.Path(sys.argv[1]); m=re.search(r\"(?s)python3 .*?<<'PY'\\n(.*?)\\nPY\",p.read_text(encoding='utf-8')); assert m, 'embedded Python block not found'; compile(m.group(1),str(p),'exec')"
+      COMMAND "${PYTHON3_EXECUTABLE}" -c "import pathlib,sys; p=pathlib.Path(sys.argv[1]); compile(p.read_text(encoding='utf-8'),str(p),'exec')"
         "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
+    "${PROJECT_SOURCE_DIR}/scripts/open-website.sh"
       RESULT_VARIABLE ADD_WEBSITE_PYTHON_RESULT
       ERROR_VARIABLE ADD_WEBSITE_PYTHON_ERROR
     )
@@ -73,12 +74,12 @@ if (UNIX)
   endif ()
 
   execute_process(
-    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/add-website.sh"
-    RESULT_VARIABLE ADD_WEBSITE_SHELL_RESULT
-    ERROR_VARIABLE ADD_WEBSITE_SHELL_ERROR
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/open-website.sh"
+    RESULT_VARIABLE OPEN_WEBSITE_SHELL_RESULT
+    ERROR_VARIABLE OPEN_WEBSITE_SHELL_ERROR
   )
-  if (NOT ADD_WEBSITE_SHELL_RESULT EQUAL 0)
-    message(FATAL_ERROR "Add Website shell syntax check failed: ${ADD_WEBSITE_SHELL_ERROR}")
+  if (NOT OPEN_WEBSITE_SHELL_RESULT EQUAL 0)
+    message(FATAL_ERROR "Open Website shell syntax check failed: ${OPEN_WEBSITE_SHELL_ERROR}")
   endif ()
 
   execute_process(
