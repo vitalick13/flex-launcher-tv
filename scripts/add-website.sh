@@ -6,7 +6,14 @@ USER_CONFIG="$USER_DIR/config.ini"
 GENERIC_ICON="/usr/share/flex-launcher/assets/icons/website.svg"
 mkdir -p "$USER_DIR"
 [ -f "$USER_CONFIG" ] || cp "$SYSTEM_CONFIG" "$USER_CONFIG"
-FORM="$(zenity --forms --title="Add website" --text="Сайт появится на главном экране. Для популярных сервисов подберётся логотип." --add-entry="Название сайта" --add-entry="Адрес сайта" --separator="|" 2>/dev/null)" || exit 0
+
+CHOICE="$(zenity --list --title="Add Website / App" --text="Choose what to add to the launcher" --column="Type" "Website" "Linux application (.desktop / AppImage)" --height=220 2>/dev/null)" || exit 0
+case "$CHOICE" in
+    "Linux application (.desktop / AppImage)") exec python3 /usr/share/flex-launcher/scripts/add-linux-app.py ;;
+    "Website") ;;
+    *) exit 0 ;;
+esac
+FORM="$(zenity --forms --title="Add Website" --text="Сайт появится на главном экране. Для популярных сервисов подберётся логотип." --add-entry="Название сайта" --add-entry="Адрес сайта" --separator="|" 2>/dev/null)" || exit 0
 NAME=${FORM%%|*}
 URL=${FORM#*|}
 [ -n "$NAME" ] && [ -n "$URL" ] || exit 0
