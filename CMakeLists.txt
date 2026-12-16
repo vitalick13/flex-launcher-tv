@@ -73,6 +73,15 @@ if (UNIX)
   endif ()
 
   execute_process(
+    COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/flex-launcher"
+    RESULT_VARIABLE FLEX_COMMAND_SYNTAX_RESULT
+    ERROR_VARIABLE FLEX_COMMAND_SYNTAX_ERROR
+  )
+  if (NOT FLEX_COMMAND_SYNTAX_RESULT EQUAL 0)
+    message(FATAL_ERROR "Flex Launcher command wrapper syntax check failed: ${FLEX_COMMAND_SYNTAX_ERROR}")
+  endif ()
+
+  execute_process(
     COMMAND sh -n "${PROJECT_SOURCE_DIR}/scripts/open-website.sh"
     RESULT_VARIABLE OPEN_WEBSITE_SHELL_RESULT
     ERROR_VARIABLE OPEN_WEBSITE_SHELL_ERROR
