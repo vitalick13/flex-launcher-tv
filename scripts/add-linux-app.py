@@ -119,15 +119,16 @@ def add_entry(config_path, app):
         match = re.match(r"^\s*Entry\d+\s*=\s*(.*)$", line)
         if match:
             value = match.group(1).strip()
-            if app["path"] in value or (value.split(";", 2)[-1].startswith("gio launch ")
-                                         and app["id"] in value):
+            if app["path"] in value or app["id"] in value:
                 return False
             entries.append(value)
         elif line.strip():
             entries.append(line.rstrip())
     if has_bad_chars(app["name"] + app["icon"] + app["path"]):
         raise RuntimeError("Имя или путь приложения содержит неподдерживаемые символы.")
-    command = "gio launch " + shlex.quote(app["path"])
+    command = app.get("command") or ("gio launch " + shlex.quote(app["path"]))
+    if has_bad_chars(command):
+        raise RuntimeError("Команда запуска содержит неподдерживаемые символы.")
     entries.append(f'{app["name"]};{app["icon"]};{command}')
     rebuilt = [f"Entry{number}={value}\n" for number, value in enumerate(entries, 1)]
     lines[start + 1:end] = rebuilt
@@ -144,37 +145,91 @@ def add_entry(config_path, app):
     return True
 
 
+def selected_app(path):
+    """Build a launcher entry from a user-selected .desktop file or AppImage."""
+    selected = Path(path).expanduser()
+    if not selected.is_file():
+        raise RuntimeError("Выбранный файл не существует или недоступен.")
+    selected = selected.resolve()
+    suffix = selected.suffix.lower()
+
+    if suffix == ".desktop":
+        parser = configparser.ConfigParser(interpolation=None, strict=False)
+        parser.optionxform = str
+        try:
+            parser.read(selected, encoding="utf-8")
+            entry = parser["Desktop Entry"]
+        except (OSError, KeyError, configparser.Error) as exc:
+            raise RuntimeError("Не удалось прочитать выбранный .desktop ярлык.") from exc
+        if entry.get("Type", "Application") != "Application":
+            raise RuntimeError("Выбранный .desktop файл не является приложением.")
+        if entry.getboolean("Hidden", fallback=False):
+            raise RuntimeError("Этот ярлык помечен как Hidden=true.")
+        name = _desktop_name(entry) or selected.stem
+        icon = _icon_value(entry.get("Icon", ""))
+        command = "gio launch " + shlex.quote(str(selected))
+        app_id = selected.stem
+    elif suffix == ".appimage":
+        if not os.access(selected, os.X_OK):
+            raise RuntimeError("AppImage не имеет права на запуск. Сделай файл исполняемым в свойствах файла и выбери его снова.")
+        name = selected.name[:-len(selected.suffix)] or "AppImage"
+        icon = "/usr/share/flex-launcher/assets/icons/settings.svg"
+        for candidate in (selected.with_suffix(".svg"), selected.with_suffix(".png"),
+                          selected.with_suffix(".xpm")):
+            if candidate.is_file():
+                icon = str(candidate)
+                break
+        command = shlex.quote(str(selected))
+        app_id = str(selected)
+    else:
+        raise RuntimeError("Выбери .desktop ярлык или файл .AppImage.")
+
+    if has_bad_chars(name + icon + str(selected) + command):
+        raise RuntimeError("Имя или путь содержит символы, которые нельзя записать в конфигурацию.")
+    return {
+        "id": app_id,
+        "name": name,
+        "icon": icon,
+        "path": str(selected),
+        "command": command,
+    }
+
+
+def _choose_file():
+    """Open a GTK file chooser through Zenity."""
+    command = [
+        "zenity", "--file-selection",
+        "--title=Добавить приложение в Flex Launcher",
+        "--filename=" + str(Path.home()) + "/",
+        "--file-filter=Ярлыки Linux (*.desktop) | *.desktop",
+        "--file-filter=AppImage (*.AppImage) | *.AppImage *.appimage",
+        "--file-filter=Все файлы | *",
+        "--width=900",
+    ]
+    return subprocess.run(command, text=True, capture_output=True, check=False)
+
+
+def _show_message(kind, message):
+    subprocess.run(["zenity", kind, "--title=Add Linux app", f"--text={message}"], check=False)
+
+
 def main():
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
     if not CONFIG.exists():
         if not SYSTEM_CONFIG.is_file():
             raise RuntimeError("Не найден системный config.ini.")
         shutil.copy2(SYSTEM_CONFIG, CONFIG)
-    apps = discover_apps()
-    if not apps:
-        subprocess.run(["zenity", "--info", "--title=Add Linux app",
-                        "--text=Не найдено установленных графических приложений."], check=False)
-        return 0
-    rows = "".join(f'{item["id"]}\t{item["name"]}\n' for item in apps)
-    result = subprocess.run(
-        ["zenity", "--list", "--title=Add Linux app",
-         "--text=Выбери установленное приложение для главного экрана",
-         "--column=ID", "--column=Приложение", "--hide-column=1",
-         "--print-column=1", "--separator=|", "--width=720", "--height=560"],
-        input=rows, text=True, capture_output=True, check=False
-    )
+
+    result = _choose_file()
     if result.returncode != 0 or not result.stdout.strip():
         return 0
-    selected = result.stdout.strip().splitlines()[0].split("|", 1)[0].strip()
-    app = next((item for item in apps if item["id"] == selected), None)
-    if app is None:
-        raise RuntimeError("Не удалось определить выбранное приложение.")
+
+    app = selected_app(result.stdout.strip())
     if not add_entry(CONFIG, app):
-        subprocess.run(["zenity", "--info", "--title=Add Linux app",
-                        "--text=Это приложение уже добавлено."], check=False)
+        _show_message("--info", "Это приложение уже добавлено.")
         return 0
-    subprocess.run(["zenity", "--info", "--title=Add Linux app",
-                    f'--text={app["name"]} добавлено на главный экран.'], check=False)
+
+    _show_message("--info", f'{app["name"]} добавлено в каталог приложений.')
     subprocess.Popen(
         ["sh", "-c", "sleep 1; pkill -x flex-launcher 2>/dev/null || true; "
                      "exec /usr/share/flex-launcher/scripts/start-flex-launcher.sh"],
@@ -188,5 +243,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as exc:
-        subprocess.run(["zenity", "--error", "--title=Add Linux app", f"--text={exc}"], check=False)
+        _show_message("--error", str(exc))
         raise SystemExit(1)
