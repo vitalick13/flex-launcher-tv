@@ -25,7 +25,7 @@ This fork ships a living-room preset for Debian 12/13 on X11:
 - YouTube, Kinopoisk, Spotify Web, ChatGPT and Telegram shortcuts opened in Falkon.
 - Built-in 24-hour clock with date.
 - Kafka-inspired burgundy and plum palette, lower app rail and rounded focus highlight.
-- Five entries per page; the built-in left/right page indicators appear when more entries are available.
+- Six Dashboard tiles with a dedicated Add App shortcut; the Apps and Settings shelves use a four-column TV grid.
 - System submenu for shutdown, restart and sleep.
 
 The launcher is configured with `OnLaunch=None`: it stays alive behind the application rather than replacing itself with a blank screen. When the launched app closes, the launcher should be exposed again by the X11 window manager. Browser shortcuts no longer force a new Falkon window; Falkon can route URLs into its existing browser process/window. This is not a custom window manager and does not guarantee restoration of a particular minimized tab.
