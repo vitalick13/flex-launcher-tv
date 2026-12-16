@@ -202,7 +202,7 @@ add_subdirectory("src")
 
 # Installation - Linux
 if (UNIX)
-  set(INSTALL_DIR_BIN "${CMAKE_INSTALL_PREFIX}/bin")
+  set(INSTALL_DIR_BIN "${CMAKE_INSTALL_PREFIX}/lib/${EXECUTABLE_TITLE}")
   set(INSTALL_DIR_SHARE "${CMAKE_INSTALL_PREFIX}/share/${EXECUTABLE_TITLE}")
   set(INSTALL_DIR_DESKTOP "${CMAKE_INSTALL_PREFIX}/share/applications")
   set(INSTALL_DIR_CONFIGFILE "${INSTALL_DIR_SHARE}")
@@ -252,6 +252,9 @@ endif ()
 
 # Installation - Common
 install(TARGETS ${EXECUTABLE_TITLE} DESTINATION "${INSTALL_DIR_BIN}")
+if (UNIX)
+  install(PROGRAMS "${PROJECT_SOURCE_DIR}/scripts/flex-launcher" DESTINATION "${CMAKE_INSTALL_PREFIX}/bin" RENAME "${EXECUTABLE_TITLE}")
+endif ()
 install(FILES "${PROJECT_BINARY_DIR}/install/config.ini" DESTINATION "${INSTALL_DIR_CONFIGFILE}")
 if (UNIX)
   install(PROGRAMS
