@@ -46,19 +46,19 @@ with tempfile.TemporaryDirectory() as temp:
     for directory in (user, system, flatpak, snap):
         directory.mkdir()
     (user / "masked.desktop").write_text(
-        "[Desktop Entry]\\nType=Application\\nName=Masked\\nHidden=true\\n",
+        "[Desktop Entry]\nType=Application\nName=Masked\nHidden=true\n",
         encoding="utf-8",
     )
     (system / "masked.desktop").write_text(
-        "[Desktop Entry]\\nType=Application\\nName=Should not appear\\nExec=masked\\n",
+        "[Desktop Entry]\nType=Application\nName=Should not appear\nExec=masked\n",
         encoding="utf-8",
     )
     (flatpak / "flatpak-app.desktop").write_text(
-        "[Desktop Entry]\\nType=Application\\nName=Flatpak App\\nExec=flatpak run app\\n",
+        "[Desktop Entry]\nType=Application\nName=Flatpak App\nExec=flatpak run app\n",
         encoding="utf-8",
     )
     (snap / "snap-app.desktop").write_text(
-        "[Desktop Entry]\\nType=Application\\nName=Snap App\\nExec=snap run app\\n",
+        "[Desktop Entry]\nType=Application\nName=Snap App\nExec=snap run app\n",
         encoding="utf-8",
     )
     found = module.discover_apps((user, flatpak, snap, system))
