@@ -74,7 +74,7 @@ def save(kind, name, target):
         command=f"/usr/share/flex-launcher/scripts/open-website.sh {shlex.quote(target)}"
         icon=ICONS/"website.svg"
     else:
-        command=target
+        command=f"/usr/share/flex-launcher/scripts/launch-desktop-app.sh {shlex.quote(target)}"
         icon=ICONS/"linux-app.svg"
     entries.append(f"{name};{icon};{command}")
     entries.append(system or f"System;{ICONS/'system.svg'};:submenu System")
