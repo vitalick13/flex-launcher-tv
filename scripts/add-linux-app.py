@@ -37,18 +37,23 @@ def _icon_value(value):
     candidate = Path(value)
     if candidate.is_absolute() and candidate.is_file():
         return str(candidate)
-    for root in ICON_DIRS:
-        for suffix in (".svg", ".png", ".xpm"):
-            found = root / "scalable/apps" / (value + suffix)
+    icon_roots = [Path("/usr/share/icons"), Path.home() / ".local/share/icons"]
+    for root in icon_roots:
+        if not root.is_dir():
+            continue
+        for theme in root.iterdir():
+            for size in ("scalable/apps", "256x256/apps", "128x128/apps",
+                         "64x64/apps", "48x48/apps", "32x32/apps"):
+                for suffix in (".svg", ".png", ".xpm"):
+                    found = theme / size / (value + suffix)
+                    if found.is_file():
+                        return str(found)
+    for base in (Path("/usr/share/pixmaps"), Path.home() / ".local/share/pixmaps"):
+        for suffix in ("", ".svg", ".png", ".xpm"):
+            found = base / (value + suffix)
             if found.is_file():
                 return str(found)
-            found = root / "48x48/apps" / (value + suffix)
-            if found.is_file():
-                return str(found)
-    pixmap = Path("/usr/share/pixmaps") / value
-    if pixmap.is_file():
-        return str(pixmap)
-    return value
+    return "/usr/share/flex-launcher/assets/icons/settings.svg"
 
 
 def discover_apps(directories=APP_DIRS):
@@ -97,48 +102,27 @@ def _bounds(lines, section):
 
 def add_entry(config_path, app):
     lines = config_path.read_text(encoding="utf-8").splitlines(keepends=True)
-    bounds = _bounds(lines, "Main")
+    bounds = _bounds(lines, "Apps")
     if bounds is None:
-        raise RuntimeError("В конфигурации не найден раздел [Main].")
+        raise RuntimeError("В конфигурации не найден раздел [Apps].")
     start, end = bounds
-    existing = []
-    system_tile = None
+    entries = []
     for line in lines[start + 1:end]:
-        match = re.match(r"^\s*Entry(\d+)\s*=\s*(.*)$", line)
-        if not match:
-            existing.append(line)
-            continue
-        value = match.group(2).strip()
-        parts = value.split(";", 2)
-        if len(parts) != 3:
-            existing.append(line)
-            continue
-        title, icon, command = (part.strip() for part in parts)
-        if command == ":submenu System":
-            system_tile = value
-            continue
-        if app["path"] in command or (command.startswith("gio launch ") and app["id"] in command):
-            return False
-        existing.append(line)
+        match = re.match(r"^\\s*Entry\\d+\\s*=\\s*(.*)$", line)
+        if match:
+            value = match.group(1).strip()
+            if app["path"] in value or (value.split(";", 2)[-1].startswith("gio launch ")
+                                         and app["id"] in value):
+                return False
+            entries.append(value)
+        elif line.strip():
+            entries.append(line.rstrip())
     if has_bad_chars(app["name"] + app["icon"] + app["path"]):
         raise RuntimeError("Имя или путь приложения содержит неподдерживаемые символы.")
     command = "gio launch " + shlex.quote(app["path"])
-    existing.append(f'Entry999={app["name"]};{app["icon"]};{command}\n')
-    if system_tile:
-        existing.append("Entry998=" + system_tile + "\n")
-    else:
-        existing.append("Entry998=System;/usr/share/flex-launcher/assets/icons/system.svg;:submenu System\n")
-    rebuilt = []
-    number = 1
-    for line in existing:
-        match = re.match(r"^\s*Entry\d+\s*=\s*(.*)$", line)
-        if match:
-            rebuilt.append(f"Entry{number}={match.group(1).strip()}\n")
-            number += 1
-        else:
-            rebuilt.append(line)
+    entries.append(f'{app["name"]};{app["icon"]};{command}')
+    rebuilt = [f"Entry{number}={value}\\n" for number, value in enumerate(entries, 1)]
     lines[start + 1:end] = rebuilt
-    config_path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix=".config.ini.", dir=config_path.parent, text=True)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as output:
